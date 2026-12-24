@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>monitor de la situación · v3.2</title>
+<meta name="description" content="Terminal estilo Bloomberg con Jeff Bezos monitoreando la situación: gráficas de tus monedas, Rainbow Chart de BTC, costo eléctrico, Stock-to-Flow, Fear &amp; Greed, Super Quant 3D y Préstamo Chart.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<link rel="preload" as="image" href="assets/gaze-c.png">
+<link rel="preload" as="image" href="assets/gaze-tl.png">
+<link rel="preload" as="image" href="assets/gaze-t.png">
+<link rel="preload" as="image" href="assets/gaze-tr.png">
+<link rel="preload" as="image" href="assets/gaze-l.png">
+<link rel="preload" as="image" href="assets/gaze-r.png">
+<link rel="preload" as="image" href="assets/gaze-bl.png">
+<link rel="preload" as="image" href="assets/gaze-b.png">
+<link rel="preload" as="image" href="assets/gaze-br.png">
+</head>
+<body data-theme="bloomberg" data-view="landing" data-pose="serio" data-tab="monedas">
+
+<header class="top" id="top">
+  <div class="barra">
+    <button class="marca" id="btn-inicio" type="button" title="Volver al inicio (F1)">
+      <img class="logo-img" id="logo-marca" src="assets/logo-es-dark.png" width="616" height="329" alt="monitor de la situación" draggable="false">
+      <span class="ver">v3.2</span>
+    </button>
+    <div class="reloj num" id="reloj"></div>
+    <div class="ticker" id="ticker" aria-live="off"></div>
+    <div class="estado" id="estado" title="Fuente de datos"><i></i><span>cargando…</span></div>
+    <div class="acciones">
+      <div class="lang-pill" id="lang-pill" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" aria-pressed="true">ES</button><i>|</i><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+      <button class="btn" id="btn-replay" type="button" title="Repetir la entrada de Bezos"><span class="ico">🎬</span><span class="lbl">Replay</span></button>
+      <button class="btn" id="btn-tema" type="button" title="Cambiar tema"><span class="ico">👶</span><span class="lbl">Baby Bloomberg</span></button>
+      <button class="btn" id="btn-quant" type="button" aria-pressed="false" title="Modo Super Quant 3D LARPing (F8)"><span class="ico">⚛</span><span class="lbl">Super Quant 3D</span></button>
+    </div>
+    <div class="dock-slot" id="dock-slot" aria-hidden="true"></div>
+  </div>
+  <nav class="fkeys" id="fkeys" aria-label="Atajos">
+    <button data-go="inicio"><b>F1</b>INICIO</button>
+    <button data-go="monedas"><b>F2</b>MONEDAS</button>
+    <button data-go="arcoiris"><b>F3</b>ARCOÍRIS</button>
+    <button data-go="s2f"><b>F4</b>STOCK-TO-FLOW</button>
+    <button data-go="sentimiento"><b>F5</b>SENTIMIENTO</button>
+    <button data-go="quant"><b>F6</b>SUPER QUANT 3D</button>
+    <button data-go="prestamo"><b>F7</b>PRÉSTAMO</button>
+    <span class="aviso-top">VALORACIÓN CUANTITATIVA · NO ES ASESORÍA FINANCIERA</span>
+  </nav>
+</header>
+
+<!-- ESCENARIO / LANDING -->
+<section class="landing" id="landing" aria-label="Inicio">
+  <div class="landing-tit">
+    <h1 class="kicker num" id="landing-h1">JEFF BEZOS · MONITOREANDO LA SITUACIÓN · ¿QUÉ TAN BARATO ESTÁ EL MERCADO?</h1>
+  </div>
+  <div class="modulos">
+    <button class="modulo m1" data-go="monedas"><span class="n num">01</span><b>Gráficas de tus monedas</b><span class="d">BTC · SOL · MOBY y cualquier moneda. Gráfica + scorecard «¿Vale la pena?».</span><span class="go num">COINS &lt;GO&gt;</span></button>
+    <button class="modulo m2" data-go="arcoiris"><span class="n num">02</span><b>Rainbow + costo eléctrico</b><span class="d">Bandas logarítmicas de Fire Sale a Burbuja máxima y el piso de minado BTC.</span><span class="go num">RAINBOW &lt;GO&gt;</span></button>
+    <button class="modulo m3" data-go="s2f"><span class="n num">03</span><b>Stock-to-Flow (S2F)</b><span class="d">Modelo de escasez de BTC: ratio stock/flujo, precio modelo vs spot y desvío.</span><span class="go num">S2F &lt;GO&gt;</span></button>
+    <button class="modulo m4" data-go="sentimiento"><span class="n num">04</span><b>Sentimiento &amp; Fear &amp; Greed</b><span class="d">Medidor en vivo de Fear &amp; Greed, hoy vs hace 6 meses y fase del ciclo.</span><span class="go num">FNG &lt;GO&gt;</span></button>
+    <button class="modulo m5" data-go="quant"><span class="n num">05</span><b>Super Quant 3D · LARPing</b><span class="d">Terreno Rainbow 3D, Superficie Vol, Turbina Hashrate, Monte Carlo y Blackwell-Jarvis.</span><span class="go num">QUANT 3D &lt;GO&gt;</span></button>
+    <button class="modulo m6" data-go="prestamo"><span class="n num">06</span><b>Préstamo Chart · Backtest</b><span class="d">Rainbow × S2F × deuda: plano cartesiano semanal 2011–2026 y mapa 9×4.</span><span class="go num">LOAN &lt;GO&gt;</span></button>
+  </div>
+  <div class="landing-pie">
+    <div class="resumen-landing num" id="resumen-landing">Cargando mercado…</div>
+    <button class="btn btn-entrar" id="btn-entrar" type="button">Entrar a la terminal ↓</button>
+  </div>
+</section>
+
+<!-- TERMINAL (pestañas) -->
+<main class="terminal" id="terminal">
+  <div class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-go="monedas"><span class="num">01</span> Monedas</button>
+    <button role="tab" data-go="arcoiris"><span class="num">02</span> Rainbow</button>
+    <button role="tab" data-go="s2f"><span class="num">03</span> Stock-to-Flow</button>
+    <button role="tab" data-go="sentimiento"><span class="num">04</span> Sentimiento</button>
+    <button role="tab" data-go="quant"><span class="num">05</span> Super Quant 3D</button>
+    <button role="tab" data-go="prestamo"><span class="num">06</span> Préstamo Chart</button>
+  </div>
+
+  <!-- 01 MONEDAS -->
+  <section class="panel tab" id="monedas">
+    <div class="ph"><span class="n num">01</span> GRÁFICAS DE TUS MONEDAS <span class="go num">COINS &lt;GO&gt;</span>
+      <span class="ph-der nota">Valoración cuantitativa — No es asesoría financiera</span></div>
+    <div class="coins-bar">
+      <form id="form-coin" autocomplete="off">
+        <input id="in-coin" type="text" placeholder="Agregar moneda: ETH, LINK, XRP, DOGE, SUI o id CoinGecko…" aria-label="Agregar moneda">
+        <button class="btn" type="submit">+ Agregar</button>
+        <button class="btn btn-ghost quick-add" data-add="ETH" type="button">+ ETH</button>
+        <button class="btn btn-ghost quick-add" data-add="XRP" type="button">+ XRP</button>
+        <button class="btn btn-ghost quick-add" data-add="DOGE" type="button">+ DOGE</button>
+        <button class="btn btn-ghost" id="btn-reset-coins" type="button" title="Restaurar BTC, SOL y MOBY">Restaurar</button>
+      </form>
+      <div class="coin-chips-bar" id="coin-chips-bar" aria-label="Monedas activas"></div>
+      <div class="coins-msg nota" id="coins-msg"></div>
+    </div>
+    <div class="coins-grid">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Moneda</th><th class="r">Precio</th><th class="r">24 h</th><th class="r">vs ATH</th><th class="r">30 d</th><th class="r">200 d</th><th class="r">Vol. 7d</th><th>Puntaje</th><th>Veredicto</th><th></th></tr></thead>
+          <tbody id="coins-body"><tr><td colspan="10" class="nota">Cargando…</td></tr></tbody>
+        </table>
+        <details class="explica"><summary>¿Cómo se calcula el veredicto?</summary>
+          <p>Puntaje de −100 (caro) a +100 (barato) = 35 % distancia al máximo histórico + 20 % momentum 30 d + 25 % momentum 200 d + 10 % régimen de volatilidad + 10 % Fear &amp; Greed. <b>≥ +30 Acumular</b> · <b>entre −30 y +30 Neutral</b> · <b>≤ −30 Sobrecalentado</b>. Regla mecánica transparente, no es recomendación.</p></details>
+      </div>
+      <div class="chart-card">
+        <div class="chart-cab">
+          <div class="chart-chips" id="chart-chips"></div>
+          <div class="seg" id="chart-rango"><button data-d="30">30D</button><button data-d="90">90D</button><button data-d="365" class="on">1A</button></div>
+        </div>
+        <div class="chart-tit num" id="chart-tit"></div>
+        <div class="arco-wrap"><canvas id="coin-canvas" aria-label="Gráfica de precio"></canvas><div class="arco-tip num" id="coin-tip" hidden></div></div>
+      </div>
+      <aside class="scorecard" id="scorecard"></aside>
+    </div>
+  </section>
+
+  <!-- 02 RAINBOW -->
+  <section class="panel tab" id="arcoiris">
+    <div class="ph"><span class="n num">02</span> RAINBOW CHART · ¿QUÉ TAN BARATO ESTÁ BITCOIN? <span class="go num">RAINBOW &lt;GO&gt;</span>
+      <span class="ph-der nota">Datos reales en vivo · sin simulador</span></div>
+    <div class="arco-lectura num" id="arco-lectura">Cargando…</div>
+    <div class="arco-wrap"><canvas id="arco-canvas" aria-label="Rainbow Chart de Bitcoin"></canvas><div class="arco-tip num" id="arco-tip" hidden></div></div>
+    <div class="leyenda" id="arco-leyenda"></div>
+    <div class="tiles" id="arco-tiles"></div>
+    <p class="nota pad">Ley de potencia log10(precio) = −16.0053 + 5.5427 × log10(días desde el bloque génesis), ajustada a cierres de BTC desde 2011. Bandas = percentiles del desvío histórico («Fire Sale» = 5 % más barato). Costo eléctrico ≈ (hashrate × 22 J/TH × 24 h × $0.05/kWh) ÷ BTC emitidos/día.</p>
+  </section>
+
+  <!-- 03 S2F -->
+  <section class="panel tab" id="s2f">
+    <div class="ph"><span class="n num">03</span> STOCK-TO-FLOW · ESCASEZ DE BITCOIN <span class="go num">S2F &lt;GO&gt;</span></div>
+    <div class="arco-lectura num" id="s2f-lectura">Cargando…</div>
+    <div class="arco-wrap"><canvas id="s2f-canvas" aria-label="Stock-to-Flow de Bitcoin"></canvas><div class="arco-tip num" id="s2f-tip" hidden></div></div>
+    <div class="leyenda" id="s2f-leyenda"></div>
+    <div class="tiles" id="s2f-tiles"></div>
+    <p class="nota pad">Modelo Stock-to-Flow de PlanB: precio = e<sup>−1.84</sup> × S2F<sup>3.3</sup>, con S2F = BTC existentes ÷ BTC nuevos emitidos al año (halvings 50 → 25 → 12.5 → 6.25 → 3.125 BTC). Referencia histórica de escasez, no predicción.</p>
+  </section>
+
+  <!-- 04 SENTIMIENTO -->
+  <section class="panel tab" id="sentimiento">
+    <div class="ph"><span class="n num">04</span> SENTIMIENTO &amp; FEAR AND GREED <span class="go num">FNG &lt;GO&gt;</span></div>
+    <div class="sent-grid">
+      <div class="gauge-card">
+        <div class="gauge-box">
+          <canvas id="gauge" width="380" height="230" aria-label="Medidor Fear and Greed"></canvas>
+          <div class="gauge-pill" id="gauge-pill" aria-live="polite">
+            <span class="gp-val num" id="gp-val">–</span>
+            <span class="gp-lbl" id="gp-lbl">Cargando…</span>
+          </div>
+          <div class="gauge-bounds num" aria-hidden="true"><span>0</span><span>100</span></div>
+        </div>
+        <div class="fng-compare" id="fng-compare"></div>
+        <div class="gauge-sub num" id="gauge-sub"></div>
+      </div>
+      <div class="fng-hist">
+        <div class="fng-tit num">Histórico de Fear &amp; Greed (365 días) · línea ámbar = BTC</div>
+        <div class="arco-wrap"><canvas id="fng-canvas" aria-label="Histórico Fear and Greed"></canvas></div>
+      </div>
+    </div>
+    <div class="tiles" id="sent-tiles"></div>
+    <div class="fase" id="fase"></div>
+  </section>
+
+  <!-- 05 SUPER QUANT 3D -->
+  <section class="panel tab" id="quant">
+    <div class="ph"><span class="n num">05</span> MODO SUPER QUANT 3D · LARPING ARRECHO 3000 <span class="go num">QUANT 3D &lt;GO&gt;</span>
+      <span class="ph-der"><button class="btn btn-mini" id="btn-quant2" type="button" aria-pressed="false">⚛ Activar LARPing 3000</button></span></div>
+
+    <div class="q3d-cockpit">
+      <div class="q3d-stage-wrap">
+        <div class="q3d-bar">
+          <div class="q3d-modes" id="q3d-modes" role="tablist" aria-label="Escenas 3D">
+            <button type="button" class="on" data-scene="rainbow">⛰ Terreno Rainbow 3D</button>
+            <button type="button" data-scene="vol">🌊 Superficie Vol. Realizada</button>
+            <button type="button" data-scene="turbine">⚙ Turbina Hashrate</button>
+            <button type="button" data-scene="phase">🌀 Espacio de Fase 3D</button>
+            <button type="button" data-scene="mc">🎲 Cono Monte Carlo</button>
+          </div>
+          <div class="q3d-ctrl">
+            <button type="button" class="btn btn-mini" id="q3d-auto" aria-pressed="true" title="Auto-rotación orbital">↻ Órbita</button>
+            <button type="button" class="btn btn-mini" id="q3d-reset" title="Resetear cámara">⌖ Reset</button>
+          </div>
+        </div>
+        <div class="q3d-viewport" id="q3d-viewport">
+          <canvas id="q3d-canvas" aria-label="Escena interactiva 3D Super Quant"></canvas>
+          <canvas id="q3d-mc-canvas" aria-label="Cono Monte Carlo 1,000 trayectorias" hidden></canvas>
+          <div class="q3d-hud-tl num" id="q3d-hud-tl"></div>
+          <div class="q3d-hud-br num" id="q3d-hud-br">Arrastra para rotar · Rueda para zoom</div>
+        </div>
+        <div class="q3d-caption" id="q3d-caption"></div>
+      </div>
+
+      <aside class="bj-console" aria-label="Consola Blackwell-Jarvis">
+        <div class="bj-head">
+          <span class="bj-dot"></span>
+          <span class="bj-title num">BLACKWELL-JARVIS · BEZOS QUANT ENGINE</span>
+          <span class="bj-tag num" id="bj-tag">LIVE MATH</span>
+        </div>
+        <div class="bj-stream num" id="bj-stream"></div>
+        <div class="bj-foot num" id="bj-foot">Tensor FP8 · datos reales de snapshot + APIs</div>
+      </aside>
+    </div>
+
+    <div class="quant-grid" id="quant-grid"></div>
+  </section>
+
+  <!-- 06 PRÉSTAMO CHART -->
+  <section class="panel tab" id="prestamo">
+    <div class="ph"><span class="n num">06</span> PRÉSTAMO CHART · RAINBOW × S2F × RENTABILIDAD DE DEUDA <span class="go num">LOAN &lt;GO&gt;</span>
+      <span class="ph-der"><span class="s2f-badge num" id="pr-s2f-badge">S2F: calculando…</span></span></div>
+
+    <div class="pr-controls">
+      <div class="pr-field">
+        <label for="pr-amount">Monto del préstamo ($)</label>
+        <div class="pr-in-row">
+          <input id="pr-amount-range" type="range" min="1000" max="100000" step="1000" value="10000">
+          <input id="pr-amount" type="number" min="500" max="1000000" step="500" value="10000" class="num">
+        </div>
+      </div>
+      <div class="pr-field">
+        <label for="pr-tea">Tasa anual TEA (%)</label>
+        <div class="pr-in-row">
+          <input id="pr-tea-range" type="range" min="5" max="35" step="0.5" value="15">
+          <span class="pr-val num" id="pr-tea-val">15.0%</span>
+        </div>
+      </div>
+      <div class="pr-field">
+        <label>Plazo (meses)</label>
+        <div class="seg" id="pr-term">
+          <button type="button" data-m="12">12m</button>
+          <button type="button" data-m="24" class="on">24m</button>
+          <button type="button" data-m="36">36m</button>
+          <button type="button" data-m="48">48m</button>
+        </div>
+      </div>
+      <div class="pr-field">
+        <label>Tipo de pago</label>
+        <div class="seg" id="pr-mode">
+          <button type="button" data-mode="bullet" class="on">Bullet</button>
+          <button type="button" data-mode="amort">Amortizado</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLANO CARTESIANO SEMANAL DE DELTAS -->
+    <div class="pr-plane-card">
+      <div class="pr-plane-head">
+        <div>
+          <h3 class="pr-plane-tit" id="pr-plane-tit">Plano Cartesiano Histórico: Valoración de Entrada vs Delta Neto del Préstamo</h3>
+          <div class="nota" id="pr-plane-sub">Cada punto = 1 semana histórica de BTC (2011–2026) simulada con tu préstamo actual.</div>
+        </div>
+        <div class="seg" id="pr-view-mode">
+          <button type="button" data-view="scatter" class="on">Plano Cartesiano</button>
+          <button type="button" data-view="timeline">Línea Temporal 2011–2026</button>
+        </div>
+      </div>
+      <div class="arco-wrap pr-canvas-wrap">
+        <canvas id="pr-canvas" aria-label="Plano cartesiano de deltas semanales del préstamo"></canvas>
+        <div class="arco-tip num" id="pr-tip" hidden></div>
+      </div>
+      <div class="pr-plane-legend num" id="pr-plane-legend"></div>
+    </div>
+
+    <!-- COMPARACIÓN LADO A LADO: HOY vs TECHOS -->
+    <div class="pr-compare" id="pr-compare"></div>
+
+    <!-- HEATMAP 9x4 -->
+    <div class="pr-heat-wrap">
+      <div class="pr-heat-head">
+        <h3>Mapa 9 Bandas Rainbow × 4 Horizontes (Win-Rate % y Múltiplo Mediano)</h3>
+        <span class="nota" id="pr-heat-sub">Fila resaltada = banda actual de BTC</span>
+      </div>
+      <div class="tabla-wrap">
+        <table class="tabla pr-heat-table" id="pr-heatmap"></table>
+      </div>
+    </div>
+
+    <!-- ADVERTENCIAS HONESTAS -->
+    <div class="pr-caveats" id="pr-caveats"></div>
+  </section>
+
+  <footer class="pie">
+    <b>Valoración cuantitativa — No es asesoría financiera.</b> Una deuda debe pagarse incluso si Bitcoin cae. Jeff Bezos aparece solo como meme; no está afiliado ni respalda este sitio.
+  </footer>
+</main>
+
+<!-- BEZOS -->
+<div class="bezos" id="bezos">
+  <div class="bezos-mover" id="bezos-mover">
+    <div class="bezos-tilt" id="bezos-tilt">
+      <div class="bezos-respira">
+        <div class="bezos-reveal" id="bezos-reveal">
+          <img class="pose" data-pose="serio" src="assets/bezos-original.png" alt="Jeff Bezos serio, brazos cruzados">
+          <div class="gaze" id="gaze" aria-hidden="true"><canvas id="gaze-canvas"></canvas></div>
+          <img class="pose" data-pose="pensando" src="assets/bezos-pensando.png" alt="Jeff Bezos pensando">
+          <img class="pose" data-pose="alcista" src="assets/bezos-alcista.png" alt="Jeff Bezos satisfecho">
+          <img class="pose" data-pose="sorpresa" src="assets/bezos-sorpresa.png" alt="Jeff Bezos sorprendido">
+        </div>
+      </div>
+    </div>
+    <div class="bezos-alerta" aria-hidden="true"></div>
+  </div>
+  <button class="bezos-hit" id="bezos-hit" type="button" title="Volver al escenario central (Esc)" aria-label="Volver al escenario central"></button>
+  <div class="bezos-globo" id="bezos-globo" aria-live="polite">
+    <div class="bezos-estado num" id="bezos-estado">Monitoreando la situación…</div>
+  </div>
+</div>
+
+<script src="assets/vendor/three.global.min.js"></script>
+<script src="data/snapshot.js"></script>
+<script src="quant3d.js"></script>
+<script src="prestamo.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
