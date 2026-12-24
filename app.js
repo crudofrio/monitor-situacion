@@ -657,7 +657,7 @@ function drawCoinChart() {
   const ticks = Math.min(6, pts.length);
   for (let i = 0; i < ticks; i++) { const t = t0 + (t1 - t0) * i / (ticks - 1 || 1); g.fillText(new Date(t).toISOString().slice(5, 10), X(t), H - 7); }
   const up = pts[pts.length - 1][1] >= pts[0][1];
-  const col = up ? (c.baby ? '#1c8f55' : '#1fd67a') : (c.baby ? '#d6336c' : '#ff4d5e');
+  const col = up ? (c.baby ? '#1c8f55' : '#1fd67a') : (c.baby ? '#b91c1c' : '#ff4d5e');
   const grad = g.createLinearGradient(0, padT, 0, H - padB); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
   g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
   g.lineTo(X(t1), H - padB); g.lineTo(X(t0), H - padB); g.closePath(); g.fillStyle = grad; g.fill();
@@ -1112,5 +1112,70 @@ async function init() {
   if (window.MS32_QUANT3D) window.MS32_QUANT3D.init();
   window.MS31 = { S, rainbowEstado, valorar, go, s2fAt, s2fPrice, gazeState, gazeWeights, gazeTarget };
 }
+/* ---------------- v3.2.1: emojis de ánimo flotantes (solo Baby Bloomberg dentro de la terminal) ---------------- */
+const MOOD_EMOJIS = {
+  bear: ['🐻', '📉', '🧸', '😭'],
+  bull: ['🐂', '🚀', '🤑', '✨'],
+  neutral: ['🍼', '🧸', '📊', '✨'],
+};
+// carriles en los márgenes exteriores (y el canal central entre columnas cuando existe)
+const MOOD_LANES = [
+  { side: 'left', px: 2 }, { side: 'right', px: 3 }, { side: 'left', px: 4 }, { side: 'right', px: 1 },
+  { side: 'left', px: 1 }, { side: 'right', px: 5 }, { side: 'left', px: 3 }, { side: 'right', px: 2 },
+];
+let moodKey = '';
+function moodActual() {
+  const st = (typeof rainbowEstado === 'function') ? rainbowEstado() : null;
+  const f = S.fng;
+  if ((st && st.fire) || (f != null && f <= 35)) return 'bear';
+  if (f != null && f >= 60) return 'bull';
+  if (st && st.banda >= 6) return 'bull';
+  return 'neutral';
+}
+function updateMoodEmojis() {
+  const layer = document.getElementById('mood-emojis');
+  if (!layer) return;
+  const active = document.body.dataset.theme === 'baby' && document.body.dataset.view === 'terminal';
+  if (!active) {
+    if (layer.childNodes.length) layer.replaceChildren();
+    layer.removeAttribute('data-mood'); moodKey = '';
+    return;
+  }
+  const mood = moodActual();
+  const key = mood + '@' + innerWidth;
+  if (key === moodKey && layer.childNodes.length) return;
+  moodKey = key;
+  layer.dataset.mood = mood;
+  const set = MOOD_EMOJIS[mood];
+  const frag = document.createDocumentFragment();
+  MOOD_LANES.forEach((lane, i) => {
+    const s = document.createElement('span');
+    s.textContent = set[i % set.length];
+    const size = 22 + (i % 3) * 4;
+    s.style.setProperty('--fs', size + 'px');
+    s.style.setProperty('--dur', (16 + (i * 2.3) % 9).toFixed(1) + 's');
+    s.style.setProperty('--delay', (-(i * 2.7) % 16).toFixed(1) + 's');
+    s.style.setProperty('--op', (0.28 + (i % 4) * 0.05).toFixed(2));
+    s.style.setProperty('--dx', ((i % 2 ? -1 : 1) * (6 + (i % 3) * 4)) + 'px');
+    s.style.setProperty('--top', (12 + (i * 9) % 70) + '%');
+    if (lane.side === 'center') {
+      if (innerWidth < 1240) return; // sin canal central visible
+      s.style.left = 'calc(50% - ' + Math.round(size / 2) + 'px)';
+    } else if (lane.side === 'left') {
+      s.style.left = lane.px + 'px';
+    } else {
+      s.style.right = lane.px + 'px';
+    }
+    frag.appendChild(s);
+  });
+  layer.replaceChildren(frag);
+}
+(() => {
+  new MutationObserver(updateMoodEmojis).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'data-view'] });
+  addEventListener('resize', () => { moodKey = ''; updateMoodEmojis(); });
+  setInterval(updateMoodEmojis, 4000); // sigue el ánimo cuando llegan datos nuevos (F&G / Rainbow)
+  updateMoodEmojis();
+})();
+
 init();
 })();

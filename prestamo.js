@@ -1,4 +1,4 @@
-/* Monitor de la Situación v3.2 — 06 Préstamo Chart (Backtest semanal 2011-2026 + Plano Cartesiano) */
+/* Monitor de la Situación v3.2 — 06 Borrow Lab (Backtest semanal 2011-2026 + Plano Cartesiano) */
 (function () {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -212,7 +212,7 @@ function drawCartesian() {
     g.fillStyle = isBaby ? '#0f6b3a' : '#4ae89a';
     g.fillText(T('ZONA ESTRATÉGICA (B1–B2)', 'STRATEGIC ZONE (B1–B2)'), padL + 8, padT + 14);
     g.textAlign = 'right';
-    g.fillStyle = isBaby ? '#b51d42' : '#ff7b88';
+    g.fillStyle = isBaby ? '#b91c1c' : '#ff7b88';
     g.fillText(T('ZONA DE RIESGO / FOMO (B7–B9)', 'RISK / FOMO ZONE (B7–B9)'), padL + plotW - 8, padT + 14);
   }
 
@@ -283,7 +283,7 @@ function drawCartesian() {
     const xx = X(p), yy = Y(p.deltaPct);
     screenPts.push([xx, yy, i]);
     const isHov = i === ST.hoverIdx;
-    const col = p.win ? (isBaby ? '#128a4b' : '#1fd67a') : (isBaby ? '#d1264f' : '#ff4d5e');
+    const col = p.win ? (isBaby ? '#128a4b' : '#1fd67a') : (isBaby ? '#b91c1c' : '#ff4d5e');
     g.beginPath();
     g.arc(xx, yy, isHov ? 6.5 : 3.2, 0, Math.PI * 2);
     g.fillStyle = col;

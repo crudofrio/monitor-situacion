@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>monitor de la situación · v3.2</title>
-<meta name="description" content="Terminal estilo Bloomberg con Jeff Bezos monitoreando la situación: gráficas de tus monedas, Rainbow Chart de BTC, costo eléctrico, Stock-to-Flow, Fear &amp; Greed, Super Quant 3D y Préstamo Chart.">
+<meta name="description" content="Terminal estilo Bloomberg con Jeff Bezos monitoreando la situación: gráficas de tus monedas, Rainbow Chart de BTC, costo eléctrico, Stock-to-Flow, Fear &amp; Greed, Super Quant 3D y Borrow Lab.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <link rel="preload" as="image" href="assets/gaze-c.png">
@@ -18,6 +18,7 @@
 <link rel="preload" as="image" href="assets/gaze-br.png">
 </head>
 <body data-theme="bloomberg" data-view="landing" data-pose="serio" data-tab="monedas">
+<div class="mood-emojis" id="mood-emojis" aria-hidden="true"></div>
 
 <header class="top" id="top">
   <div class="barra">
@@ -43,7 +44,7 @@
     <button data-go="s2f"><b>F4</b>STOCK-TO-FLOW</button>
     <button data-go="sentimiento"><b>F5</b>SENTIMIENTO</button>
     <button data-go="quant"><b>F6</b>SUPER QUANT 3D</button>
-    <button data-go="prestamo"><b>F7</b>PRÉSTAMO</button>
+    <button data-go="prestamo"><b>F7</b>BORROW LAB</button>
     <span class="aviso-top">VALORACIÓN CUANTITATIVA · NO ES ASESORÍA FINANCIERA</span>
   </nav>
 </header>
@@ -59,7 +60,7 @@
     <button class="modulo m3" data-go="s2f"><span class="n num">03</span><b>Stock-to-Flow (S2F)</b><span class="d">Modelo de escasez de BTC: ratio stock/flujo, precio modelo vs spot y desvío.</span><span class="go num">S2F &lt;GO&gt;</span></button>
     <button class="modulo m4" data-go="sentimiento"><span class="n num">04</span><b>Sentimiento &amp; Fear &amp; Greed</b><span class="d">Medidor en vivo de Fear &amp; Greed, hoy vs hace 6 meses y fase del ciclo.</span><span class="go num">FNG &lt;GO&gt;</span></button>
     <button class="modulo m5" data-go="quant"><span class="n num">05</span><b>Super Quant 3D · LARPing</b><span class="d">Terreno Rainbow 3D, Superficie Vol, Turbina Hashrate, Monte Carlo y Blackwell-Jarvis.</span><span class="go num">QUANT 3D &lt;GO&gt;</span></button>
-    <button class="modulo m6" data-go="prestamo"><span class="n num">06</span><b>Préstamo Chart · Backtest</b><span class="d">Rainbow × S2F × deuda: plano cartesiano semanal 2011–2026 y mapa 9×4.</span><span class="go num">LOAN &lt;GO&gt;</span></button>
+    <button class="modulo m6" data-go="prestamo"><span class="n num">06</span><b>Borrow Lab · Backtest</b><span class="d">Rainbow × S2F × deuda: plano cartesiano semanal 2011–2026 y mapa 9×4.</span><span class="go num">BORROW &lt;GO&gt;</span></button>
   </div>
   <div class="landing-pie">
     <div class="resumen-landing num" id="resumen-landing">Cargando mercado…</div>
@@ -75,7 +76,7 @@
     <button role="tab" data-go="s2f"><span class="num">03</span> Stock-to-Flow</button>
     <button role="tab" data-go="sentimiento"><span class="num">04</span> Sentimiento</button>
     <button role="tab" data-go="quant"><span class="num">05</span> Super Quant 3D</button>
-    <button role="tab" data-go="prestamo"><span class="num">06</span> Préstamo Chart</button>
+    <button role="tab" data-go="prestamo"><span class="num">06</span> Borrow Lab</button>
   </div>
 
   <!-- 01 MONEDAS -->
@@ -204,9 +205,9 @@
     <div class="quant-grid" id="quant-grid"></div>
   </section>
 
-  <!-- 06 PRÉSTAMO CHART -->
+  <!-- 06 BORROW LAB -->
   <section class="panel tab" id="prestamo">
-    <div class="ph"><span class="n num">06</span> PRÉSTAMO CHART · RAINBOW × S2F × RENTABILIDAD DE DEUDA <span class="go num">LOAN &lt;GO&gt;</span>
+    <div class="ph"><span class="n num">06</span> BORROW LAB · RAINBOW × S2F × DEUDA <span class="go num">BORROW &lt;GO&gt;</span>
       <span class="ph-der"><span class="s2f-badge num" id="pr-s2f-badge">S2F: calculando…</span></span></div>
 
     <div class="pr-controls">

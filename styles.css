@@ -1007,3 +1007,80 @@ body[data-theme="baby"] .pr-caveats b{color:#a85500}
   .landing{height:calc(100vh - 116px)}
   .landing-tit{margin-top:22px}
 }
+
+/* ================= v3.2.1 — Baby Bloomberg: crema cálida + legibilidad nítida ================= */
+body[data-theme="baby"]{
+  --bg:#F7F1E3; --bg2:#FBF7EE; --panel:#FFFDF7; --panel2:#FBF7EE;
+  --borde:#DFD3BE; --borde2:#CFC0A6;
+  --txt:#1C1917; --tenue:#44403C; --ambar:#9D174D; --ambar2:#BE185D;
+  --verde:#166534; --rojo:#B91C1C; --azul:#1E3A8A; --fire:#1E3A8A;
+  --card-hover:#FBF6EA;
+}
+body[data-theme="baby"]{background:linear-gradient(180deg,#FBF7EE 0%,#F7F1E3 45%,#F3EAD8 100%)!important;color:#1C1917}
+body[data-theme="baby"] .top{background:rgba(251,247,238,.94);border-bottom:1px solid #DFD3BE}
+body[data-theme="baby"] .barra{background:rgba(251,247,238,.9)}
+body[data-theme="baby"] .fkeys{background:rgba(247,241,227,.95);border-bottom:1px solid #DFD3BE}
+body[data-theme="baby"] .fkeys button{color:#1C1917}
+body[data-theme="baby"] .fkeys button b{background:#F3E6EE;color:#831843;border:1px solid #D9B8C9}
+body[data-theme="baby"] .btn{background:#FFFDF7;border:1px solid #CFC0A6;color:#1C1917}
+body[data-theme="baby"] .btn:hover{background:#FBF6EA;border-color:#9D174D;color:#1C1917}
+body[data-theme="baby"] .btn[aria-pressed="true"]{background:#9D174D;border-color:#9D174D;color:#fff}
+body[data-theme="baby"] .modulo,
+body[data-theme="baby"] .panel,
+body[data-theme="baby"] .q,
+body[data-theme="baby"] .tile,
+body[data-theme="baby"] .gauge-card,
+body[data-theme="baby"] .chart-card,
+body[data-theme="baby"] .scorecard,
+body[data-theme="baby"] .fase,
+body[data-theme="baby"] .pr-plane-card,
+body[data-theme="baby"] .pr-card,
+body[data-theme="baby"] .pr-m,
+body[data-theme="baby"] .m1,body[data-theme="baby"] .m2,body[data-theme="baby"] .m3,
+body[data-theme="baby"] .m4,body[data-theme="baby"] .m5,body[data-theme="baby"] .m6{
+  background:#FFFDF7;
+  border:1px solid #DFD3BE;
+  box-shadow:0 6px 20px rgba(68,52,30,.08);
+  color:#1C1917;
+}
+body[data-theme="baby"] .modulo:hover{background:#FBF6EA;border-color:#CFC0A6}
+body[data-theme="baby"] .modulo b{color:#1C1917}
+body[data-theme="baby"] .modulo .d{color:#44403C}
+body[data-theme="baby"] .modulo .n,body[data-theme="baby"] .ph .n{color:#57534E}
+body[data-theme="baby"] .modulo .go,body[data-theme="baby"] .ph .go{color:#44403C;opacity:1;font-weight:600}
+body[data-theme="baby"] .ph{background:#FBF6EA;color:#1C1917;border-bottom:1px solid #DFD3BE}
+body[data-theme="baby"] .tabs button{background:#FFFDF7;border-color:#DFD3BE;color:#292524}
+body[data-theme="baby"] .tabs button.on{background:#9D174D;color:#fff;border-color:#9D174D}
+body[data-theme="baby"] .nota,body[data-theme="baby"] .tile .k,body[data-theme="baby"] .tile .s,
+body[data-theme="baby"] .tabla th,body[data-theme="baby"] .kicker,body[data-theme="baby"] .aviso-top,
+body[data-theme="baby"] .resumen-landing,body[data-theme="baby"] .pie{color:#44403C}
+body[data-theme="baby"] .tabla td{color:#1C1917}
+body[data-theme="baby"] .tabla th{border-bottom-color:#CFC0A6}
+body[data-theme="baby"] .ticker{color:#44403C}
+body[data-theme="baby"] .ticker span b{color:#1C1917}
+body[data-theme="baby"] .estado{color:#292524;background:#FFFDF7;border-color:#DFD3BE}
+body[data-theme="baby"] .lang-pill{border-color:#CFC0A6;background:#FFFDF7}
+body[data-theme="baby"] .lang-pill button{color:#44403C}
+body[data-theme="baby"] .lang-pill button.on{background:#9D174D;color:#fff;box-shadow:none}
+body[data-theme="baby"] .lang-pill i{color:#A8A29E}
+body[data-theme="baby"] .coin-chip.on,body[data-theme="baby"] .s2f-badge{background:#F3E6EE;color:#831843;border-color:#9D174D}
+body[data-theme="baby"] .gauge-pill{background:#FFFDF7;border-color:#DFD3BE;color:#1C1917}
+body[data-theme="baby"] .dn,body[data-theme="baby"] .rojo,body[data-theme="baby"] .ticker .dn{color:#B91C1C}
+body[data-theme="baby"] .bezos-estado{background:#FFFDF7}
+body[data-theme="baby"] .landing::before{background:radial-gradient(ellipse 45% 60% at 50% 58%, rgba(255,253,247,.85), rgba(247,241,227,.3) 45%, transparent 72%)!important}
+
+/* ================= v3.2.1 — Emojis de ánimo flotantes (solo Baby Bloomberg + terminal) ================= */
+.mood-emojis{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;display:none}
+body[data-theme="baby"][data-view="terminal"] .mood-emojis{display:block}
+body[data-view="terminal"] .terminal{position:relative;z-index:1}
+.mood-emojis span{position:absolute;bottom:-60px;font-size:var(--fs,26px);line-height:1;opacity:0;will-change:transform,opacity;animation:mood-flotar var(--dur,18s) linear var(--delay,0s) infinite;filter:saturate(.9)}
+@keyframes mood-flotar{
+  0%{transform:translate3d(0,0,0) rotate(-6deg);opacity:0}
+  12%{opacity:var(--op,.36)}
+  50%{transform:translate3d(var(--dx,10px),-55vh,0) rotate(6deg);opacity:var(--op,.36)}
+  86%{opacity:var(--op,.36)}
+  100%{transform:translate3d(0,-112vh,0) rotate(-4deg);opacity:0}
+}
+@media (prefers-reduced-motion: reduce){ .mood-emojis span{animation:none;opacity:var(--op,.3);bottom:auto;top:var(--top,40%)} }
+/* v3.2.1: márgenes laterales un poco más anchos en Baby Bloomberg terminal para que los emojis quepan enteros */
+@media (min-width: 621px){ body[data-theme="baby"][data-view="terminal"] .terminal{padding-left:44px;padding-right:44px} }

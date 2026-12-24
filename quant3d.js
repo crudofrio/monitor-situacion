@@ -461,7 +461,7 @@ function drawMonteCarlo() {
   drawCurve(p50, '#ffd166', 2.6, null);
   drawCurve(p10, '#ff6b81', 1.8, [4, 4]);
 
-  // Glowing Loan Breakeven horizontal line synced to Préstamo Chart!
+  // Glowing Loan Breakeven horizontal line synced to Borrow Lab!
   const yBE = Y(breakeven);
   g.save();
   g.setLineDash([7, 4]);
@@ -485,8 +485,8 @@ function drawMonteCarlo() {
   setHud(
     T('<b>CONO MONTE CARLO (1,000 RUTAS BOOTSTRAP)</b><br>Horizonte: <b>' + loan.term + 'm</b> · P(BTC ≥ Equilibrio): <b style="color:#1fd67a">' + winProb.toFixed(1) + '%</b> · p50: ' + usd(p50[steps]),
       '<b>MONTE CARLO CONE (1,000 BOOTSTRAP PATHS)</b><br>Horizon: <b>' + loan.term + 'm</b> · P(BTC ≥ Breakeven): <b style="color:#1fd67a">' + winProb.toFixed(1) + '%</b> · p50: ' + usd(p50[steps])),
-    T('<b>Cono Monte Carlo</b> (alias sobrio: <i>Bootstrap de retornos semanales históricos de BTC</i>) — Sincronizado en vivo con los sliders de <b>06 Préstamo Chart</b>.',
-      '<b>Monte Carlo Cone</b> (sober alias: <i>Historical BTC weekly return bootstrap</i>) — Live-synced to the <b>06 Loan Chart</b> sliders.')
+    T('<b>Cono Monte Carlo</b> (alias sobrio: <i>Bootstrap de retornos semanales históricos de BTC</i>) — Sincronizado en vivo con los sliders de <b>06 Borrow Lab</b>.',
+      '<b>Monte Carlo Cone</b> (sober alias: <i>Historical BTC weekly return bootstrap</i>) — Live-synced to the <b>06 Borrow Lab</b> sliders.')
   );
 }
 
@@ -503,7 +503,7 @@ function setScene(key) {
   if (key === 'mc') {
     if (cv3) cv3.hidden = true;
     if (cvMc) cvMc.hidden = false;
-    if (br) br.textContent = T('Sincronizado con 06 Préstamo Chart', 'Synced with 06 Loan Chart');
+    if (br) br.textContent = T('Sincronizado con 06 Borrow Lab', 'Synced with 06 Borrow Lab');
     drawMonteCarlo();
     return;
   }
