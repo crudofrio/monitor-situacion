@@ -1,4 +1,4 @@
-/* Monitor de la Situación v3.2 — 05 Super Quant 3D WebGL Cockpit (Three.js) + Blackwell-Jarvis */
+/* Monitor de la Situación v3.2.2 — 05 Super Quant 3D WebGL Cockpit (Three.js) + Blackwell-Jarvis */
 (function () {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -6,7 +6,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 const Q3 = {
   sceneKey: 'rainbow',
-  autoRotate: true,
+  autoRotate: false,
   inited: false,
   renderer: null,
   scene: null,
@@ -19,7 +19,6 @@ const Q3 = {
   dragging: false,
   px: 0,
   py: 0,
-  turbineNodes: [],
   pulseMesh: null,
   t: 0,
   bjTimer: 0,
@@ -71,7 +70,6 @@ function initWebGL() {
 
 function clearGroup() {
   if (!Q3.group) return;
-  Q3.turbineNodes = [];
   Q3.pulseMesh = null;
   while (Q3.group.children.length) {
     const ch = Q3.group.children[0];
@@ -79,232 +77,196 @@ function clearGroup() {
     ch.traverse && ch.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {
-        if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
-        else o.material.dispose();
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
       }
     });
   }
 }
 
+/* ---------- v3.2.2: etiquetas de texto 3D (sprites con canvas, siempre miran a la cámara) ---------- */
+function usdK(v) {
+  if (v >= 1e6) return '$' + (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + 'M';
+  if (v >= 1000) { const k = v / 1000; return '$' + (k >= 10 ? Math.round(k) : +k.toFixed(1)) + 'k'; }
+  return '$' + Math.round(v);
+}
+function mkLabel(text, o = {}) {
+  const THREE = window.THREE;
+  const lines = String(text).split('\n');
+  const fs = o.fs || 30, padX = o.padX != null ? o.padX : 14, padY = o.padY != null ? o.padY : 8;
+  const c = document.createElement('canvas');
+  let g = c.getContext('2d');
+  const font = (o.weight || 700) + ' ' + fs + 'px "IBM Plex Mono", "DejaVu Sans Mono", Menlo, monospace';
+  g.font = font;
+  const tw = Math.max(...lines.map(l => g.measureText(l).width));
+  const lh = fs * 1.22;
+  c.width = Math.ceil(tw + padX * 2 + 6);
+  c.height = Math.ceil(lh * lines.length + padY * 2 + 6);
+  g = c.getContext('2d');
+  g.font = font;
+  if (o.bg !== false) {
+    const r = Math.min(14, c.height / 3);
+    g.beginPath();
+    const x0 = 3, y0 = 3, w = c.width - 6, h = c.height - 6;
+    g.moveTo(x0 + r, y0); g.arcTo(x0 + w, y0, x0 + w, y0 + h, r); g.arcTo(x0 + w, y0 + h, x0, y0 + h, r);
+    g.arcTo(x0, y0 + h, x0, y0, r); g.arcTo(x0, y0, x0 + w, y0, r); g.closePath();
+    g.fillStyle = o.bg || 'rgba(5,7,12,.82)';
+    g.fill();
+    if (o.border) { g.lineWidth = o.bw || 3; g.strokeStyle = o.border; g.stroke(); }
+  }
+  if (o.glow) { g.shadowColor = o.glow; g.shadowBlur = 14; }
+  g.fillStyle = o.color || '#f1f5f9';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, c.width / 2, 3 + padY + lh * (i + 0.5)));
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  const hWorld = (o.h || 0.42) * (lines.length > 1 ? 1 + 0.55 * (lines.length - 1) : 1);
+  sp.scale.set(hWorld * c.width / c.height, hWorld, 1);
+  sp.renderOrder = 20;
+  if (o.pos) sp.position.copy(o.pos);
+  Q3.group.add(sp);
+  return sp;
+}
+function mkLine(pts, color, opacity) {
+  const THREE = window.THREE;
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = opacity != null && opacity < 1 ? new THREE.LineBasicMaterial({ color, transparent: true, opacity }) : new THREE.LineBasicMaterial({ color });
+  const ln = new THREE.Line(geo, mat);
+  Q3.group.add(ln);
+  return ln;
+}
+function v3(x, y, z) { return new window.THREE.Vector3(x, y, z); }
+
+const T0 = Date.UTC(2011, 7, 1);
+function Xtime(t, t1) { return -7.2 + (t - T0) / (t1 - T0) * 14.0; }
+function Yprice(p) { const lo = Math.log10(500), hi = Math.log10(400000); return -2.7 + (Math.log10(Math.max(p, 500)) - lo) / (hi - lo) * 6.3; }
+function bandEdges(api, t) {
+  const m = api.modelo(), base = api.trendLog(t), q = m.residuos;
+  const low = q[0] - (q[1] - q[0]) * 1.2, high = q[7] + (q[7] - q[6]) * 0.8;
+  return [low].concat(q, [high]).map(r => Math.pow(10, base + r));
+}
+function btcAt(serie, t) {
+  let best = serie[0];
+  for (const p of serie) { if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; }
+  return best;
+}
+const ATHS = [
+  { t: Date.UTC(2017, 11, 17), p: 19700, lbl: '$19.7k (2017)' },
+  { t: Date.UTC(2021, 10, 10), p: 69000, lbl: '$69k (2021)' },
+  { t: Date.UTC(2025, 9, 6), p: 126000, lbl: '$126k (2025)' }
+];
+const PRICE_TICKS = [1000, 10000, 50000, 100000, 250000];
+const YEARS = [2014, 2018, 2021, 2024, 2026];
+
 function buildRainbowTerrain() {
   const THREE = window.THREE;
   const api = window.MS32_API;
   clearGroup();
-  const serie = api.btcSerie();
-  const step = Math.max(1, Math.floor(serie.length / 84));
-  const pts = serie.filter((_, i) => i % step === 0 || i === serie.length - 1);
-  const segX = Math.max(20, pts.length - 1);
-  const segZ = 32;
-  const W = 13.5, D = 7.5;
+  const serie = api.btcSerie().filter(p => p.t >= T0);
+  const tNow = Date.now();
+  const tEnd = tNow;
+  const N = 110;
+  const ts = Array.from({ length: N + 1 }, (_, i) => T0 + (tEnd - T0) * i / N);
+  const E = ts.map(t => bandEdges(api, t));
+  const zB = -1.4, zF = 1.4;
+  const bandHex = api.BANDAS.map(b => b[1]);
 
-  const geo = new THREE.PlaneGeometry(W, D, segX, segZ);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  const bandHex = api.BANDAS.map(b => hexToRgb(b[1]));
-
-  for (let iz = 0; iz <= segZ; iz++) {
-    const zFrac = iz / segZ; // 0 = Fire Sale (B1), 1 = Max Bubble (B9)
-    const bFloat = zFrac * 8;
-    const b0 = Math.min(8, Math.floor(bFloat));
-    const b1 = Math.min(8, b0 + 1);
-    const bf = bFloat - b0;
-    const r = bandHex[b0][0] * (1 - bf) + bandHex[b1][0] * bf;
-    const g = bandHex[b0][1] * (1 - bf) + bandHex[b1][1] * bf;
-    const b = bandHex[b0][2] * (1 - bf) + bandHex[b1][2] * bf;
-
-    for (let ix = 0; ix <= segX; ix++) {
-      const idx = iz * (segX + 1) + ix;
-      const xFrac = ix / segX;
-      // Logarithmic rising ridge + gentle valuation elevation
-      const logSlope = Math.pow(xFrac, 0.72) * 2.8;
-      const bandRidge = zFrac * 2.1 + Math.sin(zFrac * Math.PI * 4) * 0.14;
-      const y = -1.8 + logSlope * 0.65 + bandRidge * 0.72;
-      pos.setY(idx, y);
-      colors[idx * 3] = r; colors[idx * 3 + 1] = g; colors[idx * 3 + 2] = b;
+  // 9 bandas reales del Rainbow como cintas 3D (altura = precio logarítmico real)
+  for (let k = 0; k < 9; k++) {
+    const posArr = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const x = Xtime(ts[i], tEnd);
+      const yb = Yprice(E[i][k]), yt = Yprice(E[i][k + 1]);
+      posArr.push(x, yb, zF, x, yt, zF, x, yb, zB, x, yt, zB);
     }
+    for (let i = 0; i < N; i++) {
+      const a = i * 4, b = (i + 1) * 4;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);             // frente
+      idx.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); // atrás
+      idx.push(a + 1, b + 1, a + 3, a + 3, b + 1, b + 3); // tapa superior
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const col = new THREE.Color(bandHex[k]);
+    Q3.group.add(new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.8, shininess: 30 })));
+    // borde superior de cada banda
+    mkLine(ts.map((t, i) => v3(Xtime(t, tEnd), Yprice(E[i][k + 1]), zF + 0.01)), 0xffffff, 0.22);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
 
-  const mat = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.84, shininess: 45 });
-  Q3.group.add(new THREE.Mesh(geo, mat));
+  // Línea del precio real de BTC (cierres semanales) sobre las bandas
+  const trail = serie.map(p => v3(Xtime(p.t, tEnd), Yprice(p.close), zF + 0.12));
+  const spot = api.btcPrecio() || (serie.length ? serie[serie.length - 1].close : 47000);
+  trail.push(v3(Xtime(tNow, tEnd), Yprice(spot), zF + 0.12));
+  Q3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail), new THREE.LineBasicMaterial({ color: 0xffffff })));
+  // segunda línea desplazada para dar grosor
+  Q3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail.map(p => v3(p.x, p.y + 0.025, p.z))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })));
 
-  const wireMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.08 });
-  const wire = new THREE.Mesh(geo, wireMat);
-  wire.position.y = 0.02;
-  Q3.group.add(wire);
-
-  // Actual BTC price trajectory riding over the Rainbow terrain
-  const m = api.modelo();
-  const rLo = m.residuos[0] - 0.14, rHi = m.residuos[7] + 0.14;
-  const trailPts = [];
-  pts.forEach((p, i) => {
-    const xFrac = i / segX;
-    const resid = Math.log10(Math.max(p.close, 0.1)) - api.trendLog(p.t);
-    const zFrac = Math.max(0, Math.min(1, (resid - rLo) / (rHi - rLo)));
-    const x = (xFrac - 0.5) * W;
-    const z = (zFrac - 0.5) * D;
-    const logSlope = Math.pow(xFrac, 0.72) * 2.8;
-    const bandRidge = zFrac * 2.1 + Math.sin(zFrac * Math.PI * 4) * 0.14;
-    const y = -1.8 + logSlope * 0.65 + bandRidge * 0.72 + 0.22;
-    trailPts.push(new THREE.Vector3(x, y, z));
+  // Ejes: precio (izquierda) y tiempo (frente inferior)
+  const yB = -2.95;
+  mkLine([v3(-7.2, Yprice(500), zF), v3(-7.2, Yprice(400000), zF)], 0x94a3b8, 0.8);
+  mkLine([v3(-7.2, yB, zF), v3(7.1, yB, zF)], 0x94a3b8, 0.8);
+  PRICE_TICKS.forEach(p => {
+    const y = Yprice(p);
+    mkLine([v3(-7.35, y, zF), v3(-7.2, y, zF)], 0xcbd5e1);
+    mkLine([v3(-7.2, y, zF), v3(6.8, y, zF)], 0xffffff, 0.07);
+    mkLabel(usdK(p), { pos: v3(-8.05, y, zF), h: 0.46, color: '#f8fafc', border: 'rgba(255,255,255,.25)' });
   });
-  const lineGeo = new THREE.BufferGeometry().setFromPoints(trailPts);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xffd166, linewidth: 2 });
-  Q3.group.add(new THREE.Line(lineGeo, lineMat));
+  mkLabel(T('PRECIO (USD, log)', 'PRICE (USD, log)'), { pos: v3(-8.05, Yprice(400000) + 0.45, zF), h: 0.36, color: '#ffd080', bg: false });
+  YEARS.forEach(yr => {
+    const t = Date.UTC(yr, 0, 1);
+    if (t > tEnd) return;
+    const x = Xtime(t, tEnd);
+    mkLine([v3(x, yB, zF), v3(x, yB - 0.18, zF)], 0xcbd5e1);
+    mkLabel(String(yr), { pos: v3(x, yB - 0.5, zF), h: 0.42, color: '#e2e8f0', border: 'rgba(255,255,255,.2)' });
+  });
 
-  // Glowing beacon at TODAY's position
-  if (trailPts.length) {
-    const lastP = trailPts[trailPts.length - 1];
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.26, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0x00f5d4 })
-    );
-    orb.position.copy(lastP);
-    Q3.group.add(orb);
-    Q3.pulseMesh = orb;
+  // Etiquetas de bandas en el extremo derecho (hoy)
+  const last = E[N];
+  [[0, 'B1 Fire Sale', '#9fb0ff'], [8, T('B9 Burbuja', 'B9 Bubble'), '#ff8a90']].forEach(([k, txt, col]) => {
+    const yc = (Yprice(last[k]) + Yprice(last[k + 1])) / 2;
+    mkLine([v3(6.8, yc, zF), v3(7.15, yc, zF)], 0xffffff, 0.5);
+    mkLabel(txt, { pos: v3(8.25, yc + (k === 8 ? 0.25 : 0), zF), h: 0.44, color: col, border: col });
+  });
+  {
+    // B5 en 2022, dentro de la banda amarilla, lejos del callout HOY
+    const t22 = Date.UTC(2019, 6, 1), e22 = bandEdges(api, t22);
+    const yc = (Yprice(e22[4]) + Yprice(e22[5])) / 2;
+    mkLabel(T('B5 Justo', 'B5 Fair'), { pos: v3(Xtime(t22, tEnd) - 0.3, yc + 0.75, zF + 0.25), h: 0.42, color: '#3a3200', bg: '#f5ea7a', border: '#fff4b0' });
   }
 
-  const grid = new THREE.GridHelper(16, 16, 0x334155, 0x1e293b);
-  grid.position.y = -2.2;
-  Q3.group.add(grid);
+  // Máximos históricos
+  ATHS.forEach(a => {
+    const x = Xtime(a.t, tEnd), y = Yprice(a.p);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    m.position.set(x, y, zF + 0.16); Q3.group.add(m);
+    mkLabel(a.lbl, { pos: v3(x, y + 0.55, zF + 0.2), h: 0.4, color: '#ffe08a', border: 'rgba(255,209,102,.7)' });
+  });
 
+  // Faro HOY + callout
   const st = api.rainbowEstado();
-  setHud(
-    T('<b>TERRENO RAINBOW 3D</b> · X: Tiempo (2011→Hoy) · Z: Bandas 1–9<br>Posición actual: <b>Banda ' + (st ? st.banda + 1 : 1) + '/9</b> · BTC ' + usd(api.btcPrecio()),
-      '<b>3D RAINBOW TERRAIN</b> · X: Time (2011→Now) · Z: Bands 1–9<br>Current spot: <b>Band ' + (st ? st.banda + 1 : 1) + '/9</b> · BTC ' + usd(api.btcPrecio())),
-    T('<b>Paisaje de Valor del Arcoíris</b> (alias sobrio: <i>Regresión logarítmica 3D por percentiles</i>) — La línea dorada recorre el precio real de BTC sobre las 9 bandas; el faro cian marca hoy.',
-      '<b>Rainbow Valuation Landscape</b> (sober alias: <i>3D Power-Law Percentile Surface</i>) — Golden ribbon traces actual BTC spot across all 9 bands; cyan beacon marks today.')
-  );
-}
+  const bx = Xtime(tNow, tEnd), by = Yprice(spot);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0x00f5d4 }));
+  orb.position.set(bx, by, zF + 0.18);
+  Q3.group.add(orb);
+  Q3.pulseMesh = orb;
+  const bandTxt = st ? 'B' + (st.banda + 1) + ' ' + (st.banda === 0 ? 'Fire Sale' : st.nombre) : '';
+  mkLine([v3(bx, by, zF + 0.18), v3(bx - 3.2, by + 1.3, zF + 0.2)], 0x00f5d4, 0.9);
+  mkLabel(T('HOY ', 'TODAY ') + usd(spot) + ' · ' + bandTxt, { pos: v3(bx - 6.2, by + 1.6, zF + 0.2), h: 0.54, color: '#04261f', bg: '#00f5d4', border: '#b8fff2', bw: 4 });
 
-function buildVolSurface() {
-  const THREE = window.THREE;
-  const api = window.MS32_API;
-  clearGroup();
-  const serie = api.btcSerie();
-  // Weekly returns over last 130 points
-  const tail = serie.slice(-140);
-  const rets = [];
-  for (let i = 1; i < tail.length; i++) {
-    rets.push(Math.log(Math.max(tail[i].close, 1) / Math.max(tail[i - 1].close, 1)));
-  }
-  const windows = [4, 8, 12, 20, 32, 52]; // weeks
-  const segX = Math.max(18, Math.min(64, rets.length - 52));
-  const segZ = windows.length - 1;
-  const W = 13, D = 7.5;
-
-  const geo = new THREE.PlaneGeometry(W, D, segX, segZ);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-
-  let lastVol30 = 0;
-  for (let iz = 0; iz <= segZ; iz++) {
-    const win = windows[iz];
-    for (let ix = 0; ix <= segX; ix++) {
-      const endIdx = rets.length - 1 - (segX - ix);
-      const startIdx = Math.max(0, endIdx - win);
-      let mean = 0, cnt = 0;
-      for (let k = startIdx; k <= endIdx; k++) { mean += rets[k]; cnt++; }
-      mean /= Math.max(1, cnt);
-      let v2 = 0;
-      for (let k = startIdx; k <= endIdx; k++) { const d = rets[k] - mean; v2 += d * d; }
-      const annVol = Math.sqrt((v2 / Math.max(1, cnt)) * 52) * 100; // annualized %
-      if (iz === 0 && ix === segX) lastVol30 = annVol;
-
-      const norm = Math.max(0, Math.min(1, (annVol - 15) / 95));
-      const idx = iz * (segX + 1) + ix;
-      pos.setY(idx, -1.6 + norm * 3.8);
-      // Colormap: deep cyan -> amber -> magenta
-      const r = norm < 0.5 ? 0.1 + norm * 1.7 : 0.95;
-      const g = norm < 0.5 ? 0.78 - norm * 0.3 : 0.63 - (norm - 0.5) * 1.0;
-      const b = norm < 0.5 ? 0.95 - norm * 1.4 : 0.25 + (norm - 0.5) * 1.1;
-      colors[idx * 3] = r; colors[idx * 3 + 1] = g; colors[idx * 3 + 2] = b;
-    }
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-
-  Q3.group.add(new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85, shininess: 60 })));
-  const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x00f5d4, wireframe: true, transparent: true, opacity: 0.22 }));
-  wire.position.y = 0.025;
-  Q3.group.add(wire);
-
-  const grid = new THREE.GridHelper(16, 16, 0x334155, 0x1e293b);
-  grid.position.y = -2.0;
+  const grid = new THREE.GridHelper(18, 18, 0x334155, 0x1e293b);
+  grid.position.y = -3.3;
   Q3.group.add(grid);
 
   setHud(
-    T('<b>SUPERFICIE 3D DE VOLATILIDAD REALIZADA</b><br>Ventanas: 4w → 52w · Vol. 4w actual: <b>' + lastVol30.toFixed(1) + '%</b> anualizada',
-      '<b>3D REALIZED VOLATILITY SURFACE</b><br>Windows: 4w → 52w · Current 4w vol: <b>' + lastVol30.toFixed(1) + '%</b> annualized'),
-    T('<b>Superficie de Volatilidad Realizada</b> (alias sobrio: <i>Desviación estándar anualizada de retornos logarítmicos por ventana</i>) — Etiquetada honestamente como volatilidad realizada (no implícita de opciones).',
-      '<b>Realized Volatility Surface</b> (sober alias: <i>Rolling annualized log-return std-dev</i>) — Honestly labeled Realized Volatility (not options IV).')
-  );
-}
-
-function buildHashTurbine() {
-  const THREE = window.THREE;
-  const api = window.MS32_API;
-  clearGroup();
-  const h30 = api.hash30() || 890;
-  const h60 = api.hash60() || h30;
-  const ratio = h30 / Math.max(1, h60);
-  const healthy = ratio >= 1.0;
-  const coreCol = healthy ? 0x1fd67a : 0xff9900;
-
-  // Outer stator ring
-  const outer = new THREE.Mesh(
-    new THREE.TorusGeometry(3.4, 0.14, 16, 64),
-    new THREE.MeshPhongMaterial({ color: 0x334155, emissive: 0x111827, shininess: 90 })
-  );
-  Q3.group.add(outer);
-
-  // Mid rotating rotor with 12 turbine blades
-  const rotor = new THREE.Group();
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(2.55, 0.11, 14, 48),
-    new THREE.MeshPhongMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 0.35 })
-  );
-  rotor.add(ring);
-
-  const bladeGeo = new THREE.BoxGeometry(0.18, 1.55, 0.42);
-  const bladeMat = new THREE.MeshPhongMaterial({ color: 0xffb84d, emissive: 0x442200, shininess: 80 });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const b = new THREE.Mesh(bladeGeo, bladeMat);
-    b.position.set(Math.cos(a) * 1.65, Math.sin(a) * 1.65, 0);
-    b.rotation.z = a + Math.PI / 2;
-    b.rotation.y = 0.42;
-    rotor.add(b);
-  }
-  Q3.group.add(rotor);
-  Q3.turbineNodes.push({ obj: rotor, speed: 0.9 * ratio, axis: 'z' });
-
-  // Inner counter-rotating ring
-  const inner = new THREE.Mesh(
-    new THREE.TorusGeometry(1.15, 0.08, 12, 36),
-    new THREE.MeshPhongMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e })
-  );
-  inner.rotation.x = Math.PI / 4;
-  Q3.group.add(inner);
-  Q3.turbineNodes.push({ obj: inner, speed: -1.4 * ratio, axis: 'y' });
-
-  // Central glowing core
-  const core = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.75, 1),
-    new THREE.MeshPhongMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 0.55, wireframe: true })
-  );
-  Q3.group.add(core);
-  Q3.turbineNodes.push({ obj: core, speed: 0.65 * ratio, axis: 'x' });
-  Q3.pulseMesh = core;
-
-  setHud(
-    T('<b>TURBINA 3D DE HASHRATE (HASH RIBBONS)</b><br>30d: <b>' + h30.toFixed(0) + ' EH/s</b> · 60d: ' + h60.toFixed(0) + ' EH/s · Ratio: <b>' + ratio.toFixed(3) + '×</b>',
-      '<b>3D HASHRATE TURBINE (HASH RIBBONS)</b><br>30d: <b>' + h30.toFixed(0) + ' EH/s</b> · 60d: ' + h60.toFixed(0) + ' EH/s · Ratio: <b>' + ratio.toFixed(3) + '×</b>'),
-    T('<b>Turbina de Hashrate</b> (alias sobrio: <i>Hash Ribbons SMA30 / SMA60</i>) — Velocidad angular y color del núcleo reflejan en tiempo real la expansión (' + (healthy ? 'verde' : 'ámbar/capitulación') + ') de la red Bitcoin.',
-      '<b>Hashrate Turbine</b> (sober alias: <i>Hash Ribbons SMA30 / SMA60</i>) — Rotor speed and core color reflect live Bitcoin network expansion vs miner capitulation.')
+    T('<b>TERRENO RAINBOW 3D</b> · X: Tiempo (2011→Hoy) · Y: Precio real de BTC (log)<br>Posición actual: <b>' + bandTxt + '</b> · BTC ' + usd(spot),
+      '<b>3D RAINBOW TERRAIN</b> · X: Time (2011→Now) · Y: Real BTC price (log)<br>Current spot: <b>' + bandTxt + '</b> · BTC ' + usd(spot)),
+    T('<b>Paisaje de Valor del Arcoíris</b> — Las 9 bandas reales del Rainbow Chart en 3D; la línea blanca es el precio real de BTC, los puntos dorados los máximos históricos y el faro cian marca hoy.',
+      '<b>Rainbow Valuation Landscape</b> — The 9 real Rainbow Chart bands in 3D; the white line is the real BTC price, gold dots are historical all-time highs and the cyan beacon marks today.')
   );
 }
 
@@ -312,58 +274,99 @@ function buildPhaseSpace() {
   const THREE = window.THREE;
   const api = window.MS32_API;
   clearGroup();
-  const serie = api.btcSerie();
-  const tail = serie.slice(-220);
-  const pts = [];
-  const cols = [];
+  const serie = api.btcSerie().filter(p => p.t >= T0);
+  const spot = api.btcPrecio() || 47000;
+  const now = Date.now();
+  const XP = p => { const lo = Math.log10(500), hi = Math.log10(400000); return -6 + (Math.log10(Math.max(p, 500)) - lo) / (hi - lo) * 12; };
+  const YR = r => -3 + (Math.max(-80, Math.min(250, r)) + 80) / 330 * 6;
+  const ZB = b => -3 + b / 8 * 6;
+  const bandHex = api.BANDAS.map(b => b[1]);
 
-  for (let i = 14; i < tail.length; i++) {
-    const r4 = (tail[i].close / tail[i - 4].close - 1) * 100;
-    const m12 = (tail[i].close / tail[i - 12].close - 1) * 100;
-    let v2 = 0;
-    for (let k = i - 11; k <= i; k++) {
-      const lr = Math.log(tail[k].close / tail[k - 1].close);
-      v2 += lr * lr;
-    }
-    const vol = Math.sqrt((v2 / 12) * 52) * 100;
-    const x = Math.max(-5, Math.min(5, r4 / 10));
-    const y = Math.max(-4, Math.min(4, m12 / 22));
-    const z = Math.max(-4, Math.min(4, (vol - 55) / 14));
-    pts.push(new THREE.Vector3(x, y, z));
-
-    const frac = (i - 14) / Math.max(1, tail.length - 15);
-    // Gradient from cool violet -> amber -> bright cyan (today)
-    cols.push(0.35 + frac * 0.65, 0.25 + frac * 0.7, 0.95 - frac * 0.35);
+  const pts = [], cols = [], meta = [];
+  for (let i = 13; i < serie.length; i++) {
+    const p = serie[i];
+    const r90 = (p.close / serie[i - 13].close - 1) * 100;
+    const b = api.bandaDe(p.close, p.t);
+    pts.push(v3(XP(p.close), YR(r90), ZB(b)));
+    const c = new THREE.Color(bandHex[b]);
+    cols.push(c.r, c.g, c.b);
+    meta.push({ p: p.close, t: p.t, r90, b });
   }
+  // retorno 90d de hoy usando el precio spot
+  const ref = btcAt(serie, now - 91 * 86400000);
+  const r90Now = (spot / ref.close - 1) * 100;
+  const st = api.rainbowEstado();
+  const bNow = st ? st.banda : 0;
+  const hoy = v3(XP(spot), YR(r90Now), ZB(bNow));
+  pts.push(hoy);
 
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const cLast = new THREE.Color(bandHex[bNow]);
+  cols.push(cLast.r, cLast.g, cLast.b);
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  Q3.group.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true })));
+  Q3.group.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 })));
+  Q3.group.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.17, vertexColors: true, transparent: true, opacity: 0.95 })));
 
-  const pMat = new THREE.PointsMaterial({ size: 0.14, vertexColors: true, transparent: true, opacity: 0.85 });
-  Q3.group.add(new THREE.Points(geo, pMat));
+  // Ejes
+  const y0 = -3.3, z0 = -3.3;
+  mkLine([v3(-6, y0, z0), v3(6.2, y0, z0)], 0x94a3b8, 0.85);   // X precio
+  mkLine([v3(-6, -3, z0), v3(-6, 3.2, z0)], 0x94a3b8, 0.85);   // Y retorno
+  mkLine([v3(-6, y0, -3), v3(-6, y0, 3.2)], 0x94a3b8, 0.85);   // Z banda
+  [1000, 10000, 50000, 126000].forEach(p => {
+    const x = XP(p);
+    mkLine([v3(x, y0, z0), v3(x, y0 - 0.15, z0)], 0xcbd5e1);
+    mkLabel(usdK(p), { pos: v3(x, y0 - 0.5, z0), h: 0.4, color: '#f8fafc', border: 'rgba(255,255,255,.22)' });
+  });
+  mkLabel(T('PRECIO: $1k → $126k (log)', 'PRICE: $1k → $126k (log)'), { pos: v3(0.2, y0 - 1.1, z0), h: 0.4, color: '#ffd080', bg: false });
+  [-50, 0, 100, 200].forEach(r => {
+    const y = YR(r);
+    mkLine([v3(-6.15, y, z0), v3(-6, y, z0)], 0xcbd5e1);
+    mkLabel((r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + '%', { pos: v3(-6.85, y, z0), h: 0.38, color: '#e2e8f0', border: 'rgba(255,255,255,.2)' });
+  });
+  mkLabel(T('RETORNO 90d (%)', '90d RETURN (%)'), { pos: v3(-6.9, 3.75, z0), h: 0.38, color: '#ffd080', bg: false });
+  [[0, 'B1 Fire Sale', '#9fb0ff'], [4, T('B5 Justo', 'B5 Fair'), '#f5ea7a'], [8, T('B9 Burbuja', 'B9 Bubble'), '#ff8a90']].forEach(([b, txt, col]) => {
+    mkLabel(txt, { pos: v3(-7.3, y0 - 0.35, ZB(b)), h: 0.38, color: col, border: col });
+  });
+  mkLabel(T('BANDA RAINBOW →', 'RAINBOW BAND →'), { pos: v3(-7.3, y0 - 1.05, 0), h: 0.34, color: '#ffd080', bg: false });
 
-  if (pts.length) {
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 18, 18),
-      new THREE.MeshBasicMaterial({ color: 0xff9900 })
-    );
-    orb.position.copy(pts[pts.length - 1]);
-    Q3.group.add(orb);
-    Q3.pulseMesh = orb;
-  }
+  // Picos y suelos históricos de cada ciclo
+  const EV = [
+    { t: Date.UTC(2017, 11, 17), lbl: T('Pico 2017', 'Peak 2017'), p: 19700, dx: -0.6, dy: 2.1 },
+    { t: Date.UTC(2018, 11, 15), lbl: T('Suelo 2018', 'Bottom 2018'), dx: -1.6, dy: -1.0 },
+    { t: Date.UTC(2021, 10, 10), lbl: T('Pico 2021', 'Peak 2021'), p: 69000, dx: 2.3, dy: -0.2 },
+    { t: Date.UTC(2022, 10, 21), lbl: T('Suelo 2022', 'Bottom 2022'), dx: 1.7, dy: -1.0 },
+    { t: Date.UTC(2025, 9, 6), lbl: T('Pico 2025', 'Peak 2025'), p: 126000, dx: -1.6, dy: 1.5 }
+  ];
+  EV.forEach(e => {
+    let k = 0;
+    meta.forEach((m, i) => { if (Math.abs(m.t - e.t) < Math.abs(meta[k].t - e.t)) k = i; });
+    const pos = pts[k];
+    const price = e.p || meta[k].p;
+    const mk = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 14), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    mk.position.copy(pos); Q3.group.add(mk);
+    const lp = v3(pos.x + e.dx, pos.y + e.dy, pos.z);
+    mkLine([pos, lp], 0xffd166, 0.55);
+    mkLabel(e.lbl + ' · ' + usd(price), { pos: lp, h: 0.36, color: '#ffe08a', border: 'rgba(255,209,102,.65)' });
+  });
 
-  const axes = new THREE.AxesHelper(4.8);
-  Q3.group.add(axes);
-  const grid = new THREE.GridHelper(12, 12, 0x334155, 0x1e293b);
-  grid.position.y = -3.8;
+  // HOY
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 18), new THREE.MeshBasicMaterial({ color: 0x00f5d4 }));
+  orb.position.copy(hoy);
+  Q3.group.add(orb);
+  Q3.pulseMesh = orb;
+  mkLine([hoy, v3(hoy.x - 0.8, hoy.y + 1.2, hoy.z)], 0x00f5d4, 0.9);
+  mkLabel(T('HOY ', 'TODAY ') + usd(spot) + '\n' + T('Retorno 90d ', '90d return ') + (r90Now >= 0 ? '+' : '−') + Math.abs(r90Now).toFixed(0) + '% · B' + (bNow + 1),
+    { pos: v3(hoy.x - 2.3, hoy.y + 1.6, hoy.z), h: 0.46, color: '#04261f', bg: '#00f5d4', border: '#b8fff2', bw: 4 });
+
+  const grid = new THREE.GridHelper(13, 13, 0x334155, 0x1e293b);
+  grid.position.y = -3.6;
   Q3.group.add(grid);
 
   setHud(
-    T('<b>ESPACIO DE FASE 3D DEL MERCADO</b><br>X: Retorno 4s · Y: Momentum 12s · Z: Volatilidad 12s · N=' + pts.length,
-      '<b>3D MARKET PHASE SPACE</b><br>X: 4w Return · Y: 12w Momentum · Z: 12w Volatility · N=' + pts.length),
-    T('<b>Espacio de Fase del Mercado</b> (alias sobrio: <i>Retrato de fase retorno × momentum × volatilidad</i>) — Trayectoria real de los últimos 4 años; la esfera ámbar marca el régimen actual.',
-      '<b>Market Phase Space</b> (sober alias: <i>Return × Momentum × Volatility state-space trail</i>) — Real 4-year trajectory; amber sphere marks today.')
+    T('<b>ESPACIO DE FASE 3D · CICLOS BTC</b><br>X: Precio ($1k → $126k) · Y: Retorno 90d (%) · Z: Banda Rainbow · N=' + pts.length,
+      '<b>3D PHASE SPACE · BTC CYCLES</b><br>X: Price ($1k → $126k) · Y: 90d Return (%) · Z: Rainbow Band · N=' + pts.length),
+    T('<b>Espacio de Fase de los Ciclos BTC</b> — Cada punto es una semana real de BTC (2011→hoy) ubicada por su precio, su retorno de 90 días y su banda Rainbow; los puntos dorados marcan picos y suelos de cada ciclo y la esfera cian marca hoy.',
+      '<b>BTC Cycle Phase Space</b> — Each dot is a real BTC week (2011→today) placed by price, 90-day return and Rainbow band; gold dots mark cycle peaks and bottoms and the cyan sphere marks today.')
   );
 }
 
@@ -475,6 +478,31 @@ function drawMonteCarlo() {
   g.fillText(T('EQUILIBRIO PRÉSTAMO (' + loan.term + 'm · ' + loan.tea + '%): ', 'LOAN BREAKEVEN (' + loan.term + 'm · ' + loan.tea + '%): ') + usd(breakeven), padL + plotW - 6, yBE - 7);
   g.restore();
 
+  // v3.2.2: insignias de precio P10 / P50 / P90 al final del cono + HOY al inicio
+  const badge = (txt, x, y, bg, fg, align) => {
+    g.font = '700 12px "IBM Plex Mono", monospace';
+    const w = g.measureText(txt).width + 14, h = 20;
+    const bx = align === 'right' ? x - w : x;
+    g.fillStyle = bg; g.beginPath();
+    if (g.roundRect) g.roundRect(bx, y - h / 2, w, h, 6); else g.rect(bx, y - h / 2, w, h);
+    g.fill();
+    g.fillStyle = fg; g.textAlign = 'left'; g.fillText(txt, bx + 7, y + 4);
+    return { bx, w };
+  };
+  const ends = [
+    { v: p90[steps], txt: 'P90 ' + usd(p90[steps]), bg: '#38bdf8' },
+    { v: p50[steps], txt: T('P50 Mediana ', 'P50 Median ') + usd(p50[steps]), bg: '#ffd166' },
+    { v: p10[steps], txt: 'P10 ' + usd(p10[steps]), bg: '#ff6b81' }
+  ].map(e => ({ ...e, y: Y(e.v) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 23) ends[i].y = ends[i - 1].y + 23;
+  ends.forEach(e => {
+    const yy = Math.max(padT + 10, Math.min(H - padB - 10, e.y));
+    g.fillStyle = e.bg; g.beginPath(); g.arc(X(steps), Y(e.v), 4, 0, Math.PI * 2); g.fill();
+    badge(e.txt, X(steps) - 8, yy, e.bg, '#06101a', 'right');
+  });
+  g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(X(0), Y(p0), 5, 0, Math.PI * 2); g.fill();
+  badge(T('HOY ', 'TODAY ') + usd(p0), X(0) + 10, Math.max(padT + 10, Y(p0) - 22), '#00f5d4', '#04261f', 'left');
+
   // X axis labels
   g.fillStyle = '#9aa3b5'; g.textAlign = 'center'; g.font = '11px "IBM Plex Mono", monospace';
   [0, 0.25, 0.5, 0.75, 1].forEach(f => {
@@ -512,10 +540,8 @@ function setScene(key) {
   if (br) br.textContent = T('Arrastra para rotar · Rueda para zoom', 'Drag to orbit · Scroll to zoom');
 
   if (!initWebGL()) return;
-  if (key === 'rainbow') buildRainbowTerrain();
-  else if (key === 'vol') buildVolSurface();
-  else if (key === 'turbine') buildHashTurbine();
-  else if (key === 'phase') buildPhaseSpace();
+  if (key === 'phase') buildPhaseSpace();
+  else buildRainbowTerrain();
   resize();
 }
 
@@ -557,7 +583,6 @@ function startLoop() {
       );
       Q3.camera.lookAt(0, 0.2, 0);
 
-      Q3.turbineNodes.forEach(n => { n.obj.rotation[n.axis] += dt * n.speed; });
       if (Q3.pulseMesh) {
         const sc = 1 + 0.16 * Math.sin(Q3.t * 4);
         Q3.pulseMesh.scale.set(sc, sc, sc);

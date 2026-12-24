@@ -33,7 +33,6 @@
       <div class="lang-pill" id="lang-pill" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" aria-pressed="true">ES</button><i>|</i><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
       <button class="btn" id="btn-replay" type="button" title="Repetir la entrada de Bezos"><span class="ico">🎬</span><span class="lbl">Replay</span></button>
       <button class="btn" id="btn-tema" type="button" title="Cambiar tema"><span class="ico">👶</span><span class="lbl">Baby Bloomberg</span></button>
-      <button class="btn" id="btn-quant" type="button" aria-pressed="false" title="Modo Super Quant 3D LARPing (F8)"><span class="ico">⚛</span><span class="lbl">Super Quant 3D</span></button>
     </div>
     <div class="dock-slot" id="dock-slot" aria-hidden="true"></div>
   </div>
@@ -59,7 +58,7 @@
     <button class="modulo m2" data-go="arcoiris"><span class="n num">02</span><b>Rainbow + costo eléctrico</b><span class="d">Bandas logarítmicas de Fire Sale a Burbuja máxima y el piso de minado BTC.</span><span class="go num">RAINBOW &lt;GO&gt;</span></button>
     <button class="modulo m3" data-go="s2f"><span class="n num">03</span><b>Stock-to-Flow (S2F)</b><span class="d">Modelo de escasez de BTC: ratio stock/flujo, precio modelo vs spot y desvío.</span><span class="go num">S2F &lt;GO&gt;</span></button>
     <button class="modulo m4" data-go="sentimiento"><span class="n num">04</span><b>Sentimiento &amp; Fear &amp; Greed</b><span class="d">Medidor en vivo de Fear &amp; Greed, hoy vs hace 6 meses y fase del ciclo.</span><span class="go num">FNG &lt;GO&gt;</span></button>
-    <button class="modulo m5" data-go="quant"><span class="n num">05</span><b>Super Quant 3D · LARPing</b><span class="d">Terreno Rainbow 3D, Superficie Vol, Turbina Hashrate, Monte Carlo y Blackwell-Jarvis.</span><span class="go num">QUANT 3D &lt;GO&gt;</span></button>
+    <button class="modulo m5" data-go="quant"><span class="n num">05</span><b>Super Quant 3D · LARPing</b><span class="d">Terreno Rainbow 3D, Espacio de Fase 3D, Cono Monte Carlo y Blackwell-Jarvis.</span><span class="go num">QUANT 3D &lt;GO&gt;</span></button>
     <button class="modulo m6" data-go="prestamo"><span class="n num">06</span><b>Borrow Lab · Backtest</b><span class="d">Rainbow × S2F × deuda: plano cartesiano semanal 2011–2026 y mapa 9×4.</span><span class="go num">BORROW &lt;GO&gt;</span></button>
   </div>
   <div class="landing-pie">
@@ -70,14 +69,6 @@
 
 <!-- TERMINAL (pestañas) -->
 <main class="terminal" id="terminal">
-  <div class="tabs" id="tabs" role="tablist">
-    <button role="tab" data-go="monedas"><span class="num">01</span> Monedas</button>
-    <button role="tab" data-go="arcoiris"><span class="num">02</span> Rainbow</button>
-    <button role="tab" data-go="s2f"><span class="num">03</span> Stock-to-Flow</button>
-    <button role="tab" data-go="sentimiento"><span class="num">04</span> Sentimiento</button>
-    <button role="tab" data-go="quant"><span class="num">05</span> Super Quant 3D</button>
-    <button role="tab" data-go="prestamo"><span class="num">06</span> Borrow Lab</button>
-  </div>
 
   <!-- 01 MONEDAS -->
   <section class="panel tab" id="monedas">
@@ -164,21 +155,18 @@
 
   <!-- 05 SUPER QUANT 3D -->
   <section class="panel tab" id="quant">
-    <div class="ph"><span class="n num">05</span> MODO SUPER QUANT 3D · LARPING ARRECHO 3000 <span class="go num">QUANT 3D &lt;GO&gt;</span>
-      <span class="ph-der"><button class="btn btn-mini" id="btn-quant2" type="button" aria-pressed="false">⚛ Activar LARPing 3000</button></span></div>
+    <div class="ph"><span class="n num">05</span> MODO SUPER QUANT 3D · LARPING ARRECHO 3000 <span class="go num">QUANT 3D &lt;GO&gt;</span></div>
 
     <div class="q3d-cockpit">
       <div class="q3d-stage-wrap">
         <div class="q3d-bar">
           <div class="q3d-modes" id="q3d-modes" role="tablist" aria-label="Escenas 3D">
             <button type="button" class="on" data-scene="rainbow">⛰ Terreno Rainbow 3D</button>
-            <button type="button" data-scene="vol">🌊 Superficie Vol. Realizada</button>
-            <button type="button" data-scene="turbine">⚙ Turbina Hashrate</button>
             <button type="button" data-scene="phase">🌀 Espacio de Fase 3D</button>
             <button type="button" data-scene="mc">🎲 Cono Monte Carlo</button>
           </div>
           <div class="q3d-ctrl">
-            <button type="button" class="btn btn-mini" id="q3d-auto" aria-pressed="true" title="Auto-rotación orbital">↻ Órbita</button>
+            <button type="button" class="btn btn-mini" id="q3d-auto" aria-pressed="false" title="Auto-rotación orbital">↻ Órbita</button>
             <button type="button" class="btn btn-mini" id="q3d-reset" title="Resetear cámara">⌖ Reset</button>
           </div>
         </div>

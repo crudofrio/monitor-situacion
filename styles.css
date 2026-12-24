@@ -1084,3 +1084,12 @@ body[data-view="terminal"] .terminal{position:relative;z-index:1}
 @media (prefers-reduced-motion: reduce){ .mood-emojis span{animation:none;opacity:var(--op,.3);bottom:auto;top:var(--top,40%)} }
 /* v3.2.1: márgenes laterales un poco más anchos en Baby Bloomberg terminal para que los emojis quepan enteros */
 @media (min-width: 621px){ body[data-theme="baby"][data-view="terminal"] .terminal{padding-left:44px;padding-right:44px} }
+
+/* ---- v3.2.2: zoom estilo TradingView ---- */
+.zoom-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:2px 2px 4px;min-height:18px}
+.pr-zoom-row{margin:0}
+.zoom-hint{font-size:10.5px;letter-spacing:.02em;color:var(--tenue);opacity:.85;white-space:nowrap}
+.zoom-reset{font-size:10.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--ambar);background:transparent;color:var(--ambar);cursor:pointer;white-space:nowrap}
+.zoom-reset:hover{background:var(--ambar);color:var(--barra-txt)}
+.chart-cab .zoom-reset{margin-left:auto}
+#arco-canvas,#s2f-canvas,#coin-canvas,#pr-canvas{touch-action:none}

@@ -194,14 +194,20 @@ function drawCartesian() {
   const xTodayVal = valScore(btcNow, Date.now(), api);
 
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const ZK = ST.view === 'scatter' ? 'scatter' : 'timeline';
+  const ZZ = (window.MS32_ZOOM && window.MS32_ZOOM.state[ZK]) || { a: 0, b: 1 };
+  const zOn = ZZ.a > 1e-6 || ZZ.b < 1 - 1e-6;
+  const [zt0, zt1] = [t0 + ZZ.a * (t1 - t0), t0 + ZZ.b * (t1 - t0)];
   const X = p => ST.view === 'scatter'
-    ? padL + (p.xVal / 100) * plotW
-    : padL + ((p.t - t0) / ((t1 - t0) || 1)) * plotW;
+    ? padL + (p.xVal / 100 - ZZ.a) / (ZZ.b - ZZ.a) * plotW
+    : padL + ((p.t - zt0) / ((zt1 - zt0) || 1)) * plotW;
+  cv._zoomGeo = { padL, pw: plotW };
 
+  g.save(); g.beginPath(); g.rect(padL, 0, plotW, H); g.clip();
   // Shaded Strategic vs Risk zones (in scatter mode)
   if (ST.view === 'scatter') {
-    const xStratEnd = padL + 0.25 * plotW;
-    const xRiskStart = padL + 0.72 * plotW;
+    const xStratEnd = padL + (0.25 - ZZ.a) / (ZZ.b - ZZ.a) * plotW;
+    const xRiskStart = padL + (0.72 - ZZ.a) / (ZZ.b - ZZ.a) * plotW;
     g.fillStyle = isBaby ? 'rgba(18,122,68,.09)' : 'rgba(31,214,122,.08)';
     g.fillRect(padL, padT, xStratEnd - padL, plotH);
     g.fillStyle = isBaby ? 'rgba(196,35,72,.08)' : 'rgba(255,77,94,.08)';
@@ -245,7 +251,8 @@ function drawCartesian() {
   g.fillStyle = tenueCol;
   if (ST.view === 'scatter') {
     for (let b = 1; b <= 9; b++) {
-      const xx = padL + ((b - 0.5) / 9) * plotW;
+      const xx = padL + ((b - 0.5) / 9 - ZZ.a) / (ZZ.b - ZZ.a) * plotW;
+      if (xx < padL - 1 || xx > padL + plotW + 1) continue;
       g.beginPath(); g.strokeStyle = gridCol; g.moveTo(xx, padT); g.lineTo(xx, padT + plotH); g.stroke();
       g.fillText('B' + b, xx, H - 20);
     }
@@ -253,10 +260,23 @@ function drawCartesian() {
     g.font = '11px "IBM Plex Sans", sans-serif';
     g.fillText(T('Valoración Rainbow de entrada (B1 Fire Sale → B9 Burbuja máxima)', 'Rainbow Entry Valuation (B1 Fire Sale → B9 Max Bubble)'), padL + plotW / 2, H - 5);
   } else {
+    const spanDays = (zt1 - zt0) / DIA;
+    if (zOn && spanDays < 365 * 3) {
+      const MES = lang() === 'en' ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+      const d0 = new Date(zt0); let yr = d0.getUTCFullYear(), mo = d0.getUTCMonth();
+      const stepM = spanDays > 400 ? 3 : spanDays > 150 ? 2 : 1;
+      mo = Math.ceil(mo / stepM) * stepM; if (mo > 11) { mo = 0; yr++; }
+      for (let i = 0; i < 80; i++) {
+        const ty = Date.UTC(yr, mo, 1); if (ty > zt1) break;
+        if (ty >= zt0) { const xx = padL + ((ty - zt0) / (zt1 - zt0)) * plotW; g.beginPath(); g.strokeStyle = gridCol; g.moveTo(xx, padT); g.lineTo(xx, padT + plotH); g.stroke(); g.fillText(MES[mo] + ' ' + String(yr).slice(2), xx, H - 20); }
+        mo += stepM; if (mo > 11) { mo -= 12; yr++; }
+      }
+    } else
     for (let yr = 2012; yr <= 2026; yr += 2) {
       const ty = Date.UTC(yr, 0, 1);
       if (ty < t0 || ty > t1) continue;
-      const xx = padL + ((ty - t0) / (t1 - t0)) * plotW;
+      const xx = padL + ((ty - zt0) / ((zt1 - zt0) || 1)) * plotW;
+      if (xx < padL - 1 || xx > padL + plotW + 1) continue;
       g.beginPath(); g.strokeStyle = gridCol; g.moveTo(xx, padT); g.lineTo(xx, padT + plotH); g.stroke();
       g.fillText(String(yr), xx, H - 20);
     }
@@ -300,7 +320,7 @@ function drawCartesian() {
 
   // Pulsing HOY / TODAY vertical marker (in scatter mode)
   if (ST.view === 'scatter') {
-    const xToday = padL + (xTodayVal / 100) * plotW;
+    const xToday = padL + (xTodayVal / 100 - ZZ.a) / (ZZ.b - ZZ.a) * plotW;
     const pulse = 0.55 + 0.45 * Math.sin(ST.pulseT * 3.2);
     g.save();
     g.strokeStyle = ambCol;
@@ -328,6 +348,7 @@ function drawCartesian() {
     g.fillText(badge, bx + bw / 2, by + 13.5);
     g.restore();
   }
+  g.restore(); // fin del clip del área de trazado (zoom)
 }
 
 function render() {
@@ -476,6 +497,7 @@ function bindEvents() {
       window.dispatchEvent(new CustomEvent('ms32:loan'));
     };
   });
+  window.MS32_ZOOM_BIND && window.MS32_ZOOM_BIND();
   $$('#pr-view-mode button').forEach(b => {
     b.onclick = () => {
       ST.view = b.dataset.view;

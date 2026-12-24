@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#090b10"/>
-  <text x="32" y="38" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="34" fill="#f3f5f9">₿</text>
+  <text x="32" y="38" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="36" fill="#ffffff">M</text>
   <path d="M12 46 C 24 56, 42 56, 53 45" fill="none" stroke="#ff9900" stroke-width="4.2" stroke-linecap="round"/>
   <path d="M46 43.5 L 54.5 44.5 L 51.5 52.5" fill="none" stroke="#ff9900" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -189,7 +189,107 @@ function rainbowEstado() {
   return { precio: p, real, banda, nombre: BANDAS[banda][0], color: BANDAS[banda][1], bordes: bordes(now), fire: banda === 0 };
 }
 
-let arcoHover = null;
+
+/* ---------------- v3.2.2: zoom & pan estilo TradingView (rueda, arrastrar, doble clic) ---------------- */
+const ZOOM = { rainbow: { a: 0, b: 1 }, s2f: { a: 0, b: 1 }, coin: { a: 0, b: 1 }, scatter: { a: 0, b: 1 }, timeline: { a: 0, b: 1 } };
+const ZOOM_MIN = 0.012;
+function zoomActive(k) { const z = ZOOM[k]; return !!z && (z.a > 1e-6 || z.b < 1 - 1e-6); }
+function zoomClamp(z) {
+  let span = Math.max(ZOOM_MIN, Math.min(1, z.b - z.a));
+  let a = z.a; if (a < 0) a = 0; if (a + span > 1) a = 1 - span;
+  return { a, b: a + span };
+}
+function zoomApply(k, v0, v1) { const z = ZOOM[k] || { a: 0, b: 1 }; const d = v1 - v0; return [v0 + z.a * d, v0 + z.b * d]; }
+function zoomHintText() { return (window.MS31_I18N && MS31_I18N.lang === 'en') ? 'Wheel: zoom · Drag: pan · Double-click: reset' : 'Rueda: zoom · Arrastra: mover · Doble clic: reset'; }
+function zoomResetText() { return (window.MS31_I18N && MS31_I18N.lang === 'en') ? '⟲ Reset zoom' : '⟲ Reset zoom'; }
+function refreshZoomUI() {
+  $$('.zoom-hint').forEach(el => { el.textContent = zoomHintText(); });
+  $$('.zoom-reset').forEach(el => { el.textContent = zoomResetText(); const ks = el.dataset.zoom.split(','); el.hidden = !ks.some(zoomActive); });
+}
+function clipPlot(g, x, y, w, h, fn) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); fn(); g.restore(); }
+function timeTicks(g, t0, t1, X, y, col) {
+  const spanD = (t1 - t0) / DIA;
+  g.fillStyle = col; g.textAlign = 'center';
+  const MES = (window.MS31_I18N && MS31_I18N.lang === 'en') ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  if (spanD > 365 * 2.2) {
+    const step = spanD > 365 * 12 ? 1 : 1;
+    for (let yr = new Date(t0).getUTCFullYear(); yr <= new Date(t1).getUTCFullYear(); yr += step) {
+      const t = Date.UTC(yr, 0, 1); if (t < t0 || t > t1) continue;
+      g.fillText(String(yr), X(t), y);
+    }
+  } else if (spanD > 120) {
+    const d = new Date(t0); let yr = d.getUTCFullYear(), mo = d.getUTCMonth();
+    for (let i = 0; i < 60; i++) {
+      const t = Date.UTC(yr, mo, 1);
+      if (t > t1) break;
+      if (t >= t0) g.fillText(MES[mo] + ' ' + String(yr).slice(2), X(t), y);
+      mo++; if (mo > 11) { mo = 0; yr++; }
+    }
+  } else {
+    const stepD = spanD > 45 ? 7 : spanD > 14 ? 3 : 1;
+    let t = Math.ceil(t0 / DIA) * DIA;
+    for (; t <= t1; t += stepD * DIA) g.fillText(new Date(t).toISOString().slice(5, 10), X(t), y);
+  }
+}
+function bindZoom(cv, keyFn, redraw, geoFn, minSpan) {
+  if (!cv || cv._zoomBound) return;
+  cv._zoomBound = true;
+  let drag = null;
+  cv.addEventListener('wheel', e => {
+    const geo = geoFn(); if (!geo) return;
+    e.preventDefault();
+    const k = keyFn(), z = ZOOM[k];
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+    const f = Math.max(0, Math.min(1, (x - geo.padL) / geo.pw));
+    const span = z.b - z.a;
+    const dy = e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY;
+    const factor = Math.exp(Math.max(-240, Math.min(240, dy)) * 0.0022);
+    let ns = Math.max(minSpan || ZOOM_MIN, Math.min(1, span * factor));
+    const anchor = z.a + f * span;
+    ZOOM[k] = zoomClamp({ a: anchor - f * ns, b: anchor - f * ns + ns });
+    cv.style.cursor = zoomActive(k) ? 'grab' : '';
+    redraw(); refreshZoomUI();
+  }, { passive: false });
+  cv.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    const k = keyFn(); if (!zoomActive(k)) return;
+    const geo = geoFn(); if (!geo) return;
+    drag = { k, x: e.clientX, a: ZOOM[k].a, b: ZOOM[k].b, pw: geo.pw };
+    cv.style.cursor = 'grabbing'; e.preventDefault();
+  });
+  addEventListener('mousemove', e => {
+    if (!drag) return;
+    const span = drag.b - drag.a;
+    const shift = -(e.clientX - drag.x) / drag.pw * span;
+    ZOOM[drag.k] = zoomClamp({ a: drag.a + shift, b: drag.b + shift });
+    redraw();
+  });
+  addEventListener('mouseup', () => { if (drag) { drag = null; cv.style.cursor = zoomActive(keyFn()) ? 'grab' : ''; } });
+  cv.addEventListener('dblclick', e => { e.preventDefault(); ZOOM[keyFn()] = { a: 0, b: 1 }; cv.style.cursor = ''; redraw(); refreshZoomUI(); });
+  cv._zoomDragging = () => !!drag;
+}
+function installZoomUI() {
+  const hint = () => '<span class="zoom-hint num">' + zoomHintText() + '</span>';
+  const reset = ks => '<button type="button" class="zoom-reset" data-zoom="' + ks + '" hidden>' + zoomResetText() + '</button>';
+  const cab = $('#chart-rango');
+  if (cab) cab.insertAdjacentHTML('beforebegin', reset('coin'));
+  const tit = $('#chart-tit');
+  if (tit && tit.parentElement) tit.insertAdjacentHTML('afterend', '<div class="zoom-row">' + hint() + '</div>');
+  [['arcoiris', 'rainbow'], ['s2f', 's2f']].forEach(([id, k]) => {
+    const lec = document.querySelector('#' + id + ' .arco-lectura');
+    if (lec) lec.insertAdjacentHTML('afterend', '<div class="zoom-row">' + reset(k) + hint() + '</div>');
+  });
+  const seg = $('#pr-view-mode');
+  if (seg) seg.insertAdjacentHTML('beforebegin', '<div class="zoom-row pr-zoom-row">' + reset('scatter,timeline') + hint() + '</div>');
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.zoom-reset'); if (!b) return;
+    b.dataset.zoom.split(',').forEach(k => { ZOOM[k] = { a: 0, b: 1 }; });
+    drawAllCharts(); if (window.MS32_PRESTAMO) MS32_PRESTAMO.draw(); refreshZoomUI();
+  });
+  addEventListener('ms31:lang', () => setTimeout(refreshZoomUI, 0));
+}
+
+let arcoHover = null, arcoHoverY = null;
 function drawRainbow() {
   const cv = $('#arco-canvas'); if (!cv || !S.snap || body.dataset.view !== 'terminal') return;
   const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
@@ -200,15 +300,27 @@ function drawRainbow() {
   const colTxt = css.getPropertyValue('--tenue').trim(), colGrid = css.getPropertyValue('--borde').trim(), colMain = css.getPropertyValue('--txt').trim();
   const baby = body.dataset.theme === 'baby';
   const serie = btcSerie().filter(p => p.t >= Date.UTC(2011, 7, 1));
-  const t0 = Date.UTC(2011, 7, 1), t1 = Date.now() + 200 * DIA;
+  const F0 = Date.UTC(2011, 7, 1), F1 = Date.now() + 200 * DIA;
+  const [t0, t1] = zoomApply('rainbow', F0, F1);
+  const zOn = zoomActive('rainbow');
   const padL = 62, padR = 14, padT = 12, padB = 28;
   const pw = W - padL - padR, ph = H - padT - padB;
-  const yMin = Math.log10(0.8), yMax = Math.log10(3e6);
+  let yMin = Math.log10(0.8), yMax = Math.log10(3e6);
+  if (zOn) {
+    const vis = serie.filter(p => p.t >= t0 && p.t <= t1).map(p => Math.log10(p.close));
+    [t0, (t0 + t1) / 2, t1].forEach(t => { const bb = bordes(Math.min(t, Date.now())); vis.push(Math.log10(bb[1]), Math.log10(bb[9])); });
+    const ce = costoElectrico(); if (ce) vis.push(Math.log10(ce));
+    yMin = Math.min(...vis) - 0.12; yMax = Math.max(...vis) + 0.12;
+  }
   const X = t => padL + (t - t0) / (t1 - t0) * pw;
   const Y = p => padT + (1 - (Math.log10(Math.max(p, 0.8)) - yMin) / (yMax - yMin)) * ph;
+  const yTicksR = [];
+  if (!zOn) yTicksR.push(1, 10, 100, 1000, 10000, 100000, 1000000);
+  else { const mant = [1, 2, 3, 5]; for (let e = 0; e <= 7; e++) mant.forEach(mm => { const v = mm * Math.pow(10, e); const lv = Math.log10(v); if (lv >= yMin && lv <= yMax) yTicksR.push(v); }); }
   // bandas
   const N = 160, ts = Array.from({ length: N + 1 }, (_, i) => t0 + (t1 - t0) * i / N);
   const B = ts.map(bordes);
+  g.save(); g.beginPath(); g.rect(padL, 0, pw, H); g.clip();
   for (let k = 0; k < 9; k++) {
     g.beginPath();
     ts.forEach((t, i) => { const y = Y(B[i][k]); i ? g.lineTo(X(t), y) : g.moveTo(X(t), y); });
@@ -218,11 +330,12 @@ function drawRainbow() {
   g.globalAlpha = 1;
   // grid log
   g.font = '11px "IBM Plex Mono", monospace'; g.fillStyle = colTxt; g.strokeStyle = colGrid; g.lineWidth = 1;
-  [1, 10, 100, 1000, 10000, 100000, 1000000].forEach(p => {
+  yTicksR.forEach(p => {
     const y = Y(p); g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke();
     g.textAlign = 'right'; g.fillText(p >= 1000 ? '$' + (p / 1000) + 'K' : '$' + p, padL - 6, y + 4);
   });
-  for (let yr = 2012; yr <= new Date(t1).getUTCFullYear(); yr++) {
+  if (zOn) timeTicks(g, t0, t1, X, H - 9, colTxt);
+  else for (let yr = 2012; yr <= new Date(t1).getUTCFullYear(); yr++) {
     const t = Date.UTC(yr, 0, 1); if (t < t0 || t > t1) continue;
     const x = X(t); g.textAlign = 'center'; g.fillText(String(yr), x, H - 9);
   }
@@ -241,6 +354,7 @@ function drawRainbow() {
     g.fillStyle = baby ? '#3a2c44' : '#f4f4f4'; g.textAlign = 'left';
     g.fillText('⚡ costo eléctrico est. ' + usd(costo), padL + 8, y + 15);
   }
+  g.restore();
   // marcador actual
   const st = rainbowEstado();
   if (st) {
@@ -250,13 +364,17 @@ function drawRainbow() {
     g.font = '600 12px "IBM Plex Mono", monospace';
     const lbl = 'BTC ' + usd(st.precio);
     const tw = g.measureText(lbl).width;
-    g.fillStyle = st.fire ? '#ff5a36' : '#ff9900';
-    g.fillRect(x - tw - 22, y - 26, tw + 12, 19);
-    g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(lbl, x - tw - 16, y - 12);
+    if (x - tw - 22 > padL && x < W) {
+      g.fillStyle = st.fire ? '#ff5a36' : '#ff9900';
+      g.fillRect(x - tw - 22, y - 26, tw + 12, 19);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(lbl, x - tw - 16, y - 12);
+    }
   }
   if (arcoHover != null) {
     const t = t0 + (t1 - t0) * arcoHover;
-    g.strokeStyle = colMain; g.globalAlpha = .5; g.beginPath(); g.moveTo(X(t), padT); g.lineTo(X(t), H - padB); g.stroke(); g.globalAlpha = 1;
+    g.save(); g.strokeStyle = colMain; g.globalAlpha = .55; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(t), padT); g.lineTo(X(t), H - padB);
+    if (arcoHoverY != null) { g.moveTo(padL, arcoHoverY); g.lineTo(W - padR, arcoHoverY); }
+    g.stroke(); g.restore();
   }
   cv._geo = { t0, t1, padL, pw };
 }
@@ -266,7 +384,7 @@ function bindRainbowHover() {
     const geo = cv._geo; if (!geo) return;
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left;
     const f = (x - geo.padL) / geo.pw; if (f < 0 || f > 1) { tip.hidden = true; arcoHover = null; drawRainbow(); return; }
-    arcoHover = f;
+    arcoHover = f; arcoHoverY = e.clientY - r.top;
     const t = geo.t0 + (geo.t1 - geo.t0) * f, b = bordes(t);
     const serie = btcSerie(); let best = null;
     serie.forEach(p => { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
@@ -410,8 +528,6 @@ function renderQuant() {
   const q = statsBTC(); const st = rainbowEstado();
   const larp = S.larp;
   body.classList.toggle('larp', larp);
-  $('#btn-quant').setAttribute('aria-pressed', String(larp)); $('#btn-quant2').setAttribute('aria-pressed', String(larp));
-  $('#btn-quant2').textContent = larp ? '⚛ LARPing activado' : '⚛ Activar LARPing';
   if ($('#quant-tit')) $('#quant-tit').textContent = larp ? 'MODO SUPER QUANT · ARRECHO LARPING MODE ▓▒░ ACTIVADO' : 'MODO SUPER QUANT · MÉTRICAS AVANZADAS';
   if (!q || !st) { $('#quant-grid').innerHTML = '<div class="nota">Sin historia suficiente.</div>'; return; }
   const mayer = q.precio / q.sma200;
@@ -422,8 +538,8 @@ function renderQuant() {
     { larp: 'Coeficiente de Entropía de Liquidez', plain: 'Entropía de días alcistas/bajistas (1 año)', v: num(Hb(q.pUp), 3) + ' bits',
       lec: q.pUp < 0.5 ? 'Más días rojos que verdes (' + num(q.pUp * 100, 0) + '% verdes): presión vendedora dominante.' : 'Más días verdes (' + num(q.pUp * 100, 0) + '%): demanda dominante.',
       f: 'H = −p·log₂p − (1−p)·log₂(1−p), p = fracción de días con retorno > 0 en 365 d. Máx = 1 bit (puro azar 50/50).' },
-    { larp: 'Índice de Turbina de Hashrate', plain: 'Hashrate 30 d vs 60 d', v: S.hashEH && S.hash60EH ? num(S.hashEH / S.hash60EH, 3) + '×' : '–',
-      lec: S.hashEH < S.hash60EH ? 'Turbina frenando: los mineros apagan máquinas (capitulación de mineros).' : 'Turbina acelerando: los mineros expanden capacidad.',
+    { larp: 'Hash Ribbons: Hashrate 30 d vs 60 d', plain: 'Hashrate 30 d vs 60 d', v: S.hashEH && S.hash60EH ? num(S.hashEH / S.hash60EH, 3) + '×' : '–',
+      lec: S.hashEH < S.hash60EH ? 'Hashrate frenando: los mineros apagan máquinas (capitulación de mineros).' : 'Hashrate acelerando: los mineros expanden capacidad.',
       f: 'SMA30(hashrate) / SMA60(hashrate). < 1 = cinta de hash bajista (mempool.space' + (S.live.hash ? '' : ', snapshot') + ').' },
     { larp: 'Oscilador Cuántico de Capitulación (Z-Score)', plain: 'Z-Score del precio vs 365 d', v: (q.z > 0 ? '+' : '−') + num(Math.abs(q.z), 2) + ' σ',
       lec: q.z <= -1.5 ? 'Estado de capitulación: precio muy por debajo de su media anual.' : q.z >= 1.5 ? 'Estado eufórico: precio muy por encima de su media anual.' : 'Superposición neutral: dentro de ±1.5 σ.',
@@ -638,14 +754,17 @@ function drawCoinChart() {
   $$('#chart-rango button').forEach(b => b.classList.toggle('on', +b.dataset.d === S.rango));
   if (!h) { $('#chart-tit').textContent = (m.sym || id) + ' · sin historia disponible'; return; }
   const tEnd = h[h.length - 1][0], tStart = tEnd - S.rango * DIA;
-  let pts = h.filter(p => p[0] >= tStart && p[1] > 0);
-  if (pts.length < 2) pts = h.slice(-2);
+  let base = h.filter(p => p[0] >= tStart && p[1] > 0);
+  if (base.length < 2) base = h.slice(-2);
+  const [z0, z1] = zoomApply('coin', base[0][0], base[base.length - 1][0]);
+  let pts = base.filter(p => p[0] >= z0 && p[0] <= z1);
+  if (pts.length < 2) pts = base.slice(-2);
   const { g, W, H } = c;
   const padL = 70, padR = 12, padT = 12, padB = 24;
   const ys = pts.map(p => p[1]); let lo = Math.min(...ys), hi = Math.max(...ys);
   const lg = hi / lo > 20; // escala log si el rango es enorme
   const Y = v => { const a = lg ? Math.log10(lo) : lo, b = lg ? Math.log10(hi) : hi, x = lg ? Math.log10(v) : v; return padT + (1 - (x - a) / ((b - a) || 1)) * (H - padT - padB) * 0.92 - 0; };
-  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const t0 = zoomActive('coin') ? z0 : pts[0][0], t1 = zoomActive('coin') ? z1 : pts[pts.length - 1][0];
   const X = t => padL + (t - t0) / ((t1 - t0) || 1) * (W - padL - padR);
   g.font = '11px "IBM Plex Mono", monospace'; g.strokeStyle = c.grid; g.fillStyle = c.txt; g.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
@@ -654,8 +773,9 @@ function drawCoinChart() {
     g.textAlign = 'right'; g.fillText(priceFmt(v), padL - 6, y + 4);
   }
   g.textAlign = 'center';
-  const ticks = Math.min(6, pts.length);
-  for (let i = 0; i < ticks; i++) { const t = t0 + (t1 - t0) * i / (ticks - 1 || 1); g.fillText(new Date(t).toISOString().slice(5, 10), X(t), H - 7); }
+  if (zoomActive('coin')) timeTicks(g, t0, t1, X, H - 7, c.txt);
+  else { const ticks = Math.min(6, pts.length);
+  for (let i = 0; i < ticks; i++) { const t = t0 + (t1 - t0) * i / (ticks - 1 || 1); g.fillText(new Date(t).toISOString().slice(5, 10), X(t), H - 7); } }
   const up = pts[pts.length - 1][1] >= pts[0][1];
   const col = up ? (c.baby ? '#1c8f55' : '#1fd67a') : (c.baby ? '#b91c1c' : '#ff4d5e');
   const grad = g.createLinearGradient(0, padT, 0, H - padB); grad.addColorStop(0, col + '55'); grad.addColorStop(1, col + '00');
@@ -671,7 +791,7 @@ function drawCoinChart() {
   }
   if (S.coinHover != null) {
     const p = pts[clamp(S.coinHover, 0, pts.length - 1)];
-    g.strokeStyle = c.main; g.globalAlpha = .5; g.beginPath(); g.moveTo(X(p[0]), padT); g.lineTo(X(p[0]), H - padB); g.stroke(); g.globalAlpha = 1;
+    g.save(); g.strokeStyle = c.main; g.globalAlpha = .55; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(p[0]), padT); g.lineTo(X(p[0]), H - padB); g.moveTo(padL, Y(p[1])); g.lineTo(W - padR, Y(p[1])); g.stroke(); g.restore();
     g.fillStyle = col; g.beginPath(); g.arc(X(p[0]), Y(p[1]), 4, 0, Math.PI * 2); g.fill();
   }
   cv._pts = pts; cv._X = X;
@@ -735,14 +855,27 @@ function drawS2F() {
   const c = prepCanvas(cv); if (!c) return;
   const { g, W, H } = c;
   const serie = btcSerie().filter(p => p.t >= Date.UTC(2010, 6, 1));
-  const t0 = Date.UTC(2010, 6, 1), t1 = HALVINGS[5][0] + 30 * DIA;
+  const F0 = Date.UTC(2010, 6, 1), F1 = HALVINGS[5][0] + 30 * DIA;
+  const [t0, t1] = zoomApply('s2f', F0, F1);
+  const zOn = zoomActive('s2f');
   const padL = 62, padR = 14, padT = 12, padB = 28;
   const X = t => padL + (t - t0) / (t1 - t0) * (W - padL - padR);
-  const yMin = 0, yMax = Math.log10(3e6);
+  let yMin = 0, yMax = Math.log10(3e6);
+  if (zOn) {
+    const vis = [];
+    serie.forEach(p => { if (p.t >= t0 && p.t <= t1) vis.push(Math.log10(p.close)); });
+    for (let i = 0; i <= 40; i++) { const t = t0 + (t1 - t0) * i / 40; const mp = s2fPrice(s2fAt(t)); vis.push(Math.log10(mp * 3), Math.log10(mp / 3)); }
+    if (vis.length) { yMin = Math.min(...vis) - 0.1; yMax = Math.max(...vis) + 0.1; }
+  }
   const Y = p => padT + (1 - (Math.log10(Math.max(p, 1)) - yMin) / (yMax - yMin)) * (H - padT - padB);
+  const yTicksS = [];
+  if (!zOn) yTicksS.push(1, 10, 100, 1000, 10000, 100000, 1000000);
+  else { const mant = [1, 2, 3, 5]; for (let e = 0; e <= 7; e++) mant.forEach(mm => { const v = mm * Math.pow(10, e); const lv = Math.log10(v); if (lv >= yMin && lv <= yMax) yTicksS.push(v); }); }
   g.font = '11px "IBM Plex Mono", monospace'; g.strokeStyle = c.grid; g.fillStyle = c.txt;
-  [1, 10, 100, 1000, 10000, 100000, 1000000].forEach(p => { const y = Y(p); g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke(); g.textAlign = 'right'; g.fillText(p >= 1000 ? '$' + p / 1000 + 'K' : '$' + p, padL - 6, y + 4); });
-  for (let yr = 2011; yr <= 2028; yr++) { const t = Date.UTC(yr, 0, 1); if (t < t0) continue; g.textAlign = 'center'; g.fillText(String(yr), X(t), H - 9); }
+  yTicksS.forEach(p => { const y = Y(p); g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke(); g.textAlign = 'right'; g.fillText(p >= 1000 ? '$' + p / 1000 + 'K' : '$' + p, padL - 6, y + 4); });
+  if (zOn) timeTicks(g, t0, Math.min(t1, Date.now() + 800 * DIA), X, H - 9, c.txt);
+  else for (let yr = 2011; yr <= 2028; yr++) { const t = Date.UTC(yr, 0, 1); if (t < t0) continue; g.textAlign = 'center'; g.fillText(String(yr), X(t), H - 9); }
+  g.save(); g.beginPath(); g.rect(padL, 0, W - padL - padR, H); g.clip();
   // halvings
   HALVINGS.slice(1).forEach(([ts]) => { if (ts < t0 || ts > t1) return; g.save(); g.setLineDash([3, 4]); g.strokeStyle = c.txt; g.beginPath(); g.moveTo(X(ts), padT); g.lineTo(X(ts), H - padB); g.stroke(); g.restore(); g.fillStyle = c.txt; g.textAlign = 'left'; g.fillText('halving', X(ts) + 4, padT + 10); });
   // modelo con bandas ±
@@ -763,7 +896,8 @@ function drawS2F() {
     const mp = s2fPrice(s2fAt(Date.now()));
     g.beginPath(); g.moveTo(x, y); g.lineTo(x, Y(mp)); g.strokeStyle = '#ff5a36'; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
   }
-  if (S.s2fHover != null) { const t = t0 + (t1 - t0) * S.s2fHover; g.strokeStyle = c.main; g.globalAlpha = .5; g.beginPath(); g.moveTo(X(t), padT); g.lineTo(X(t), H - padB); g.stroke(); g.globalAlpha = 1; }
+  g.restore();
+  if (S.s2fHover != null) { const t = t0 + (t1 - t0) * S.s2fHover; g.save(); g.strokeStyle = c.main; g.globalAlpha = .55; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(t), padT); g.lineTo(X(t), H - padB); if (S.s2fHoverY != null) { g.moveTo(padL, S.s2fHoverY); g.lineTo(W - padR, S.s2fHoverY); } g.stroke(); g.restore(); }
   cv._geo = { t0, t1, padL, pw: W - padL - padR, serie };
 }
 function renderS2F() {
@@ -789,7 +923,7 @@ function bindS2FHover() {
     const geo = cv._geo; if (!geo) return;
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, f = (x - geo.padL) / geo.pw;
     if (f < 0 || f > 1) { tip.hidden = true; S.s2fHover = null; drawS2F(); return; }
-    S.s2fHover = f; const t = geo.t0 + (geo.t1 - geo.t0) * f;
+    S.s2fHover = f; S.s2fHoverY = e.clientY - r.top; const t = geo.t0 + (geo.t1 - geo.t0) * f;
     let best = null; geo.serie.forEach(p => { if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; });
     const mp = s2fPrice(s2fAt(t));
     let txt = new Date(t).toISOString().slice(0, 10) + ' · modelo ' + usd(mp) + ' · S2F ' + num(s2fAt(t), 1);
@@ -907,15 +1041,6 @@ function renderAll() {
 function bindUI() {
   $('#btn-tema').onclick = () => { toggleTheme(); drawAllCharts(); renderS2F(); };
   $('#btn-replay').onclick = () => { if (S.view !== 'landing') goLanding(true); else reveal(); };
-  $('#btn-quant').onclick = () => {
-    S.larp = !S.larp; LS.set('ms31.larp', S.larp); renderQuant();
-    if (S.larp && (S.view !== 'terminal' || S.tab !== 'quant')) enterTerminal('quant');
-    if (window.MS32_QUANT3D) window.MS32_QUANT3D.refresh();
-  };
-  $('#btn-quant2').onclick = () => {
-    S.larp = !S.larp; LS.set('ms31.larp', S.larp); renderQuant();
-    if (window.MS32_QUANT3D) window.MS32_QUANT3D.refresh();
-  };
     $('#btn-inicio').onclick = () => goLanding(true);
   $('#btn-entrar').onclick = () => enterTerminal('monedas');
   $('#bezos-hit').onclick = () => goLanding(true);
@@ -943,7 +1068,7 @@ function bindUI() {
     if (rm) selectCoin(rm.dataset.rm);
   });
   $('#chart-chips').addEventListener('click', e => { const b = e.target.closest('[data-sel]'); if (b) selectCoin(b.dataset.sel); });
-  $('#chart-rango').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { S.rango = +b.dataset.d; drawCoinChart(); } });
+  $('#chart-rango').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { S.rango = +b.dataset.d; ZOOM.coin = { a: 0, b: 1 }; drawCoinChart(); refreshZoomUI(); } });
   addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = true; applyTilt(); }, { passive: true });
   addEventListener('resize', () => { placeBezos(); applyTilt(); drawAllCharts(); fitTicker(); });
   addEventListener('wheel', e => { if (S.view === 'landing' && e.deltaY > 12) enterTerminal(LS.get('ms31b.tab', 'monedas')); }, { passive: true });
@@ -954,10 +1079,14 @@ function bindUI() {
     if (/input|textarea/i.test(e.target.tagName)) return;
     const map = { F1: 'inicio', F2: 'monedas', F3: 'arcoiris', F4: 's2f', F5: 'sentimiento', F6: 'quant', F7: 'prestamo' };
     if (map[e.key]) { e.preventDefault(); go(map[e.key]); }
-    else if (e.key === 'F8') { e.preventDefault(); $('#btn-quant').click(); }
     else if (e.key === 'Escape' && S.view === 'terminal') goLanding(true);
   });
   bindRainbowHover(); bindCoinHover(); bindS2FHover();
+  installZoomUI();
+  bindZoom($('#arco-canvas'), () => 'rainbow', drawRainbow, () => $('#arco-canvas')._geo);
+  bindZoom($('#s2f-canvas'), () => 's2f', drawS2F, () => $('#s2f-canvas')._geo);
+  window.MS32_ZOOM_BIND = () => bindZoom($('#pr-canvas'), () => ($('#pr-view-mode button.on') || {}).dataset ? $('#pr-view-mode button.on').dataset.view : 'scatter', () => { window.MS32_PRESTAMO && MS32_PRESTAMO.draw(); if (window.MS32_ZOOM) MS32_ZOOM.refreshUI(); }, () => $('#pr-canvas')._zoomGeo);
+  bindZoom($('#coin-canvas'), () => 'coin', drawCoinChart, () => { const cv = $('#coin-canvas'); return cv._pts ? { padL: 70, pw: cv.clientWidth - 82 } : null; });
   const reloj = () => { $('#reloj').textContent = new Date().toLocaleString(window.MS31_I18N && MS31_I18N.lang === 'en' ? 'en-US' : 'es-EC', { timeZone: 'America/Guayaquil', weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' · Guayaquil'; };
   reloj(); setInterval(reloj, 20000);
   addEventListener('ms31:lang', () => { updateLogo(); reloj(); renderAll(); setTimeout(fitTicker, 30); });
@@ -1092,6 +1221,7 @@ async function init() {
   renderAll();
   await refresh();
   setInterval(refresh, 120000);
+  window.MS32_ZOOM = { state: ZOOM, refreshUI: refreshZoomUI };
   window.MS32_API = {
     btcSerie,
     modelo: () => S.snap.modelo,
